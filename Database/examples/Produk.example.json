@@ -1,0 +1,15 @@
+[
+  {
+    "nama": "Spotify Premium 1 Bulan",
+    "kode": "spo1b",
+    "category": "Spotify",
+    "harga": 15000,
+    "deskripsi": "Akun Spotify Premium aktif 1 bulan.",
+    "snk": "Tidak boleh ganti email/password. Garansi penuh selama masa aktif.",
+    "data": [
+      "email1@example.com:password1",
+      "email2@example.com:password2"
+    ],
+    "terjual": 0
+  }
+]

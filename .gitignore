@@ -1,0 +1,36 @@
+# ── Dependencies & build ──────────────────────────────────────
+node_modules/
+admin/dist/
+dist/
+build/
+coverage/
+
+# ── Logs ──────────────────────────────────────────────────────
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# ── Environment ───────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# ── Database & WhatsApp Auth (runtime data, JANGAN di-commit) ─
+# Anggap seluruh isi Database/ dan sesi Baileys rahasia.
+Database/*.sqlite
+Database/*.sqlite-*
+Database/Backups/
+Database/Backup/
+Database/QR/
+Database/Trx/
+Database/Uploads/
+Database/wa_auth/
+Database/.kabeyya.lock
+
+# ── Editor & OS ───────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+Thumbs.db

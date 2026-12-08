@@ -1,0 +1,51 @@
+{
+  "name": "kabeyya-bot-whatsapp",
+  "version": "1.0.0",
+  "description": "Kabeyya Auto Order — WhatsApp bot (Baileys) + admin web panel.",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.19.0 <27"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
+  },
+  "scripts": {
+    "prestart": "node scripts/verify-native.js",
+    "start": "node index.js",
+    "prestart:prod": "node scripts/verify-native.js",
+    "start:prod": "npm run build:admin && node index.js",
+    "admin": "node admin/server.js",
+    "dev:admin": "vite --host 127.0.0.1 --port 5173",
+    "build:admin": "vite build",
+    "check:bundle": "node scripts/check-bundle.js",
+    "test": "node vendor/jest/bin/jest.js",
+    "preflight": "node --check index.js && node --check settings.js && node --check lib/db.js && node --check lib/waJid.js && node --check lib/waMessages.js && node --check lib/waBotEngine.js && node --check lib/whatsappClient.js && node --check lib/messages.js && node --check lib/pricing.js && node --check lib/shomerchClient.js && node --check lib/qrisFrame.js && node --check lib/paymentVerification.js && node --check lib/pendingFlows.js && node --check lib/abuseGuard.js && node --check lib/databaseHealth.js && node --check admin/server.js && node --check scripts/ensure-native.js && node --check scripts/verify-native.js && npm run verify:native && npm test && npm run build:admin && npm run check:bundle",
+    "verify:native": "node scripts/verify-native.js",
+    "postinstall": "node scripts/ensure-native.js && npm run build:admin"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.0.4",
+    "@whiskeysockets/baileys": "^7.1.1",
+    "axios": "^1.18.1",
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "12.11.1",
+    "cors": "^2.8.6",
+    "dayjs": "^1.11.21",
+    "dotenv": "^16.6.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "lucide-react": "^1.27.0",
+    "node-cron": "^4.6.0",
+    "pino": "^9.6.0",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "vite": "^8.1.5"
+  },
+  "devDependencies": {
+    "jest": "file:vendor/jest",
+    "terser": "^5.49.0"
+  },
+  "license": "ISC"
+}

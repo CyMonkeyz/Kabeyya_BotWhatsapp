@@ -1,0 +1,10 @@
+[
+  {
+    "kode": "DISKON10K",
+    "produk": ["all"],
+    "potongan": 10000,
+    "limit": 5,
+    "user": [],
+    "active": true
+  }
+]

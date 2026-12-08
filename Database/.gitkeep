@@ -1,0 +1,3 @@
+# Direktori ini sengaja dipertahankan supaya runtime bisa bikin
+# file Database/app.sqlite, Database/Trx/*, Database/QR/*, dst.
+# Isi sebenarnya TIDAK boleh di-commit (lihat .gitignore).

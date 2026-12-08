@@ -1,0 +1,9 @@
+[
+  {
+    "id": 0,
+    "saldo": 0,
+    "jumlahtransaksi": 0,
+    "pengeluaran": 0,
+    "is_blocked": false
+  }
+]

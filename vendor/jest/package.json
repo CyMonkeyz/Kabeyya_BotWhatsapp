@@ -1,0 +1,9 @@
+{
+  "name": "jest",
+  "version": "0.0.1",
+  "description": "Lightweight local test runner shim for restricted environments",
+  "bin": {
+    "jest": "bin/jest.js"
+  },
+  "main": "runner.js"
+}
