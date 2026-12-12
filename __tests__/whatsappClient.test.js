@@ -190,4 +190,31 @@ describe('lib/whatsappClient Baileys v7 hardening', () => {
     expect(replyMeta.isMentioningBot).toBe(true);
     expect(replyMeta.botPhone).toBe('62895634595634');
   });
+
+  test('extractParticipantMemberTokens bridges LID and PN pairs and SQLite group_members persists add/remove cleanly', () => {
+    const { extractParticipantMemberTokens } = require('../lib/whatsappClient');
+    const db = require('../lib/db');
+    const mapped = [];
+    const tokens = extractParticipantMemberTokens(
+      { id: '9988776655@lid', phoneNumber: '6281234500001@s.whatsapp.net' },
+      (lid, pn) => mapped.push({ lid, pn })
+    );
+    expect(tokens.has('lid:9988776655')).toBe(true);
+    expect(tokens.has('6281234500001')).toBe(true);
+    expect(mapped.length).toBe(1);
+
+    const gJid = '120363077711199@g.us';
+    db.replaceGroupMembers(gJid, Array.from(tokens));
+    expect(db.isPersistedGroupMember([gJid], ['6281234500001'])).toBe(true);
+    expect(db.isPersistedGroupMember([gJid], ['lid:9988776655'])).toBe(true);
+    expect(db.isPersistedGroupMember([gJid], ['6289999999999'])).toBe(false);
+
+    db.addGroupMemberTokens(gJid, ['6281234500002', 'lid:5544332211']);
+    expect(db.isPersistedGroupMember([gJid], ['lid:5544332211'])).toBe(true);
+
+    db.removeGroupMemberTokens(gJid, ['6281234500002', 'lid:5544332211']);
+    expect(db.isPersistedGroupMember([gJid], ['lid:5544332211'])).toBe(false);
+    db.disallowGroup(gJid);
+    expect(db.countPersistedGroupMembers(gJid)).toBe(0);
+  });
 });

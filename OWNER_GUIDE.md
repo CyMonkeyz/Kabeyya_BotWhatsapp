@@ -88,7 +88,8 @@ Saat Owner mengirim `menu` atau `halo` di chat pribadi bot, bot menampilkan **Pa
 | `/getid` | Menampilkan JID Grup (`...@g.us`), pengirim, dan status aktif/nonaktif grup tersebut. |
 | `/enablegroup` | Mengaktifkan grup sebagai **Grup Utama Resmi** sekaligus menyegarkan daftar member grup ke cache memori. |
 | `/disablegroup` | Menonaktifkan bot belanja di grup tersebut. |
-| `/groupstatus` | Mengecek mode grup global, status grup ini, status Wajib Member, status Wajib Verifikasi, dan JID grup. |
+| `/groupstatus` | Mengecek mode grup global, status grup ini, jumlah peserta terdata, status Wajib Member, status Wajib Verifikasi, dan JID grup. |
+| `/syncgrup` | Memaksa sinkronisasi ulang daftar peserta Grup Utama (PN + LID) ke cache & SQLite. |
 | `/pushstok` | Mengirim papan stok ready terbaru ke grup (mendukung swipe-reply `1` atau `1 beli` dari member). |
 
 > **Catatan**: Fitur mass broadcast (`/bc` / `/broadcast`) sengaja **dinonaktifkan permanen** agar nomor WhatsApp toko aman dari blokir spam.

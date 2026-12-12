@@ -135,14 +135,27 @@ async function main() {
     debug: settings.WaDebug,
     resolveSavedJid: (whatsappId) => AdminDb.getUserJid(whatsappId),
     resolveLidToWhatsappId: (lid) => AdminDb.findWhatsappIdByLid(lid),
+    resolveUserRecord: (whatsappId) => AdminDb.getUserByWhatsappId(whatsappId),
     onLidMapped: (whatsappId, lid) => AdminDb.linkUserLid(whatsappId, lid),
+    onGroupMembersSynced: (groupJid, tokens) => AdminDb.replaceGroupMembers(groupJid, tokens),
+    onGroupMembersDelta: ({ groupJid, action, tokens }) => {
+      if (action === 'remove') AdminDb.removeGroupMemberTokens(groupJid, tokens);
+      else AdminDb.addGroupMemberTokens(groupJid, tokens);
+    },
+    isPersistedGroupMember: (groupJids, tokens) => AdminDb.isPersistedGroupMember(groupJids, tokens),
     onMessage: async (msg) => {
       if (engine) await engine.handleIncomingMessage(msg);
     },
     onConnectionChange: ({ connected }) => {
-      // Begitu WhatsApp tersambung, langsung sweep pembayaran pending agar pengiriman pasca-restart instan!
-      if (connected && typeof sweepPaymentsFn === 'function') {
-        sweepPaymentsFn().catch(() => {});
+      if (connected) {
+        // Begitu WhatsApp tersambung, langsung sweep pembayaran pending & hangatkan cache peserta Grup Utama!
+        if (typeof sweepPaymentsFn === 'function') {
+          sweepPaymentsFn().catch(() => {});
+        }
+        const allowedGroups = AdminDb.listAllowedGroups();
+        for (const gJid of allowedGroups) {
+          waClient.refreshGroupMembers(gJid, { force: true }).catch(() => {});
+        }
       }
     },
     logger: console,
