@@ -414,22 +414,20 @@ export function TransactionsView({ initialWhatsappId = '', onClearWhatsappId, on
 
 const SETTING_GROUPS = [
   {
-    title: 'Identitas & Grup WhatsApp',
+    title: 'Identitas & Grup Utama WhatsApp',
     fields: [
       { key: 'BOT_NAME', label: 'Nama Toko / Bot' },
-      { key: 'WA_GROUP_INVITE_URL', label: 'Link Invite Grup Resmi Toko (https://chat.whatsapp.com/...)' },
+      { key: 'WA_GROUP_INVITE_URL', label: 'Link Invite Grup Utama Toko (https://chat.whatsapp.com/...)' },
       {
         key: 'WA_GROUP_MODE',
         label: 'Mode Grup Belanja',
         type: 'select',
         options: [
-          ['allowlist', 'Allowlist (Hanya grup yang diaktifkan — Disarankan)'],
-          ['all', 'Semua Grup (kecuali Log & Testimoni)'],
+          ['allowlist', 'Allowlist (Hanya Grup Utama yang diaktifkan — Disarankan)'],
+          ['all', 'Semua Grup'],
           ['off', 'Nonaktif (Belanja lewat DM saja)'],
         ],
       },
-      { key: 'WA_LOG_GROUP', label: 'Grup WA Log Transaksi (JID ...@g.us, ketik /getid di grup)' },
-      { key: 'WA_TESTIMONI_GROUP', label: 'Grup WA Testimoni (opsional, kosong = kirim ke Grup Resmi)' },
       { key: 'CUSTOMER_SERVICE', label: 'Teks Kontak CS / Admin' },
       { key: 'OWNER_CONTACT_URL', label: 'Link Hubungi Admin (https://wa.me/62...)' },
       { key: 'CHANNEL_STORE', label: 'Info Saluran / Sosial Media Toko (opsional)', type: 'textarea' },
@@ -437,10 +435,11 @@ const SETTING_GROUPS = [
     ],
   },
   {
-    title: 'Keamanan Akses Member & Maintenance',
+    title: 'Keamanan Akses, Backup Owner, & Maintenance',
     fields: [
-      { key: 'WA_REQUIRE_GROUP_MEMBER', label: 'Wajib Member Grup Resmi (non-member diarahkan gabung grup dulu)', type: 'bool' },
+      { key: 'WA_REQUIRE_GROUP_MEMBER', label: 'Wajib Member Grup Utama (non-member diarahkan gabung grup dulu)', type: 'bool' },
       { key: 'WA_REQUIRE_VERIFICATION', label: 'Wajib Verifikasi Matematika 1x di CP (pendataan & anti-bot)', type: 'bool' },
+      { key: 'WA_AUTO_SEND_BACKUP', label: 'Kirim backup SQLite terjadwal otomatis ke DM semua Owner', type: 'bool' },
       { key: 'MAINTENANCE_MODE', label: 'Aktifkan Mode Maintenance (hanya owner bisa akses)', type: 'bool' },
       { key: 'MAINTENANCE_MESSAGE', label: 'Pesan Maintenance', type: 'textarea' },
     ],

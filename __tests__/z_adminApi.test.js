@@ -83,11 +83,14 @@ describe('admin/server.js WhatsApp API', () => {
       const bcRes = await requestJson(baseUrl, '/api/broadcasts', { cookie });
       expect(bcRes.status).toBe(404);
 
-      // 4. Settings omit Force Join and expose new Group/Verification settings
+      // 4. Settings omit Force Join, WA_LOG_GROUP, WA_TESTIMONI_GROUP and expose Group/Backup settings
       const settingsRes = await requestJson(baseUrl, '/api/settings', { cookie });
       expect(settingsRes.status).toBe(200);
       expect(settingsRes.data.settings.FORCE_JOIN_ENABLED).toBe(undefined);
+      expect(settingsRes.data.settings.WA_LOG_GROUP).toBe(undefined);
+      expect(settingsRes.data.settings.WA_TESTIMONI_GROUP).toBe(undefined);
       expect(settingsRes.data.settings.WA_GROUP_MODE).toBe('allowlist');
+      expect(settingsRes.data.settings.WA_AUTO_SEND_BACKUP).toBe('true');
 
       // 5. Create category & product, add waitlist subscriber, bulk restock triggers WA DM
       await requestJson(baseUrl, '/api/categories', {

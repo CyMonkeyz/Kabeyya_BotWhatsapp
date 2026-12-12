@@ -44,6 +44,6 @@ Bot auto-order produk digital untuk **WhatsApp** menggunakan `@whiskeysockets/ba
 - `/rekap [YYYY-MM]` — Rekap transaksi & omzet bulanan.
 - `/backup` — Buat backup SQLite konsisten dan kirim file `.sqlite` langsung ke chat WA owner.
 - `/maintenance on|off` — Aktifkan / nonaktifkan mode pemeliharaan toko.
-- `/getid` — Cek JID chat/grup (jalankan di dalam Grup WA untuk mengisi `WA_LOG_GROUP` / `WA_TESTIMONI_GROUP`).
+- `/getid` — Cek JID chat/grup (jalankan di dalam Grup Utama WA, lalu ketik `/enablegroup` untuk mengaktifkan bot di grup tersebut).
 
-Lihat [DEPLOYMENT.md](./DEPLOYMENT.md) untuk panduan deployment lengkap di Pterodactyl dan VPS.
+Lihat [OWNER_GUIDE.md](./OWNER_GUIDE.md) untuk panduan lengkap Owner & Admin Panel, atau [DEPLOYMENT.md](./DEPLOYMENT.md) untuk deployment di Pterodactyl dan VPS.

@@ -339,9 +339,7 @@ function getActiveOfficialGroups(savedSettings = null) {
   const saved = savedSettings || publicSettings();
   const groupMode = String(saved.WA_GROUP_MODE || appSettings.WaGroupMode || 'allowlist').trim().toLowerCase();
   if (groupMode === 'off') return [];
-  const logGroup = String(saved.WA_LOG_GROUP || '').trim();
-  const testiGroup = String(saved.WA_TESTIMONI_GROUP || '').trim();
-  return listAllowedGroups().filter((jid) => jid && jid !== logGroup && jid !== testiGroup);
+  return listAllowedGroups().filter(Boolean);
 }
 
 async function notifyStockWaitlist(bot, product, {
@@ -469,8 +467,6 @@ function publicSettings() {
     OWNER_CONTACT_URL: saved.OWNER_CONTACT_URL || appSettings.OWNER_CONTACT_URL || '',
     ADMIN_WEB_URL: saved.ADMIN_WEB_URL || appSettings.AdminWebUrl || '',
     BOT_IMAGE_PATH: saved.BOT_IMAGE_PATH || appSettings.ImagePath || '',
-    WA_LOG_GROUP: saved.WA_LOG_GROUP || appSettings.WaLogGroup || '',
-    WA_TESTIMONI_GROUP: saved.WA_TESTIMONI_GROUP || appSettings.WaTestimoniGroup || '',
     ...Object.fromEntries(
       Object.entries(DEFAULT_BOT_SETTINGS).map(([key, value]) => [key, saved[key] ?? value])
     ),
@@ -478,6 +474,7 @@ function publicSettings() {
     WA_GROUP_MODE: saved.WA_GROUP_MODE ?? appSettings.WaGroupMode ?? 'allowlist',
     WA_REQUIRE_GROUP_MEMBER: saved.WA_REQUIRE_GROUP_MEMBER ?? String(appSettings.WaRequireGroupMember !== false),
     WA_REQUIRE_VERIFICATION: saved.WA_REQUIRE_VERIFICATION ?? String(appSettings.WaRequireVerification !== false),
+    WA_AUTO_SEND_BACKUP: saved.WA_AUTO_SEND_BACKUP ?? String(appSettings.WaAutoSendBackup !== false),
   };
 }
 
@@ -1205,8 +1202,6 @@ function startAdminServer(options = {}) {
       'OWNER_CONTACT_URL',
       'ADMIN_WEB_URL',
       'BOT_IMAGE_PATH',
-      'WA_LOG_GROUP',
-      'WA_TESTIMONI_GROUP',
       ...Object.keys(DEFAULT_BOT_SETTINGS),
     ];
     for (const key of allowed) {
@@ -1357,10 +1352,6 @@ function startAdminServer(options = {}) {
     const jid = String(req.body.jid || '').trim();
     if (!jid || !jid.endsWith('@g.us') || jid.length > 120) {
       return fail(res, 400, 'Format JID grup harus diakhiri @g.us (cek pakai /getid di grup).');
-    }
-    const saved = publicSettings();
-    if (jid === String(saved.WA_LOG_GROUP || '').trim() || jid === String(saved.WA_TESTIMONI_GROUP || '').trim()) {
-      return fail(res, 400, 'Grup Log / Testimoni tidak boleh didaftarkan sebagai Grup Belanja.');
     }
     try {
       allowGroup(jid);

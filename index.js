@@ -223,6 +223,13 @@ async function main() {
       const file = await AdminDb.backupDatabase(BACKUP_DIR);
       cleanupOldBackups();
       console.log(`[Backup] SQLite tersimpan: ${path.basename(file)}`);
+      const dmRes = await engine?.sendScheduledBackupToOwners?.(file).catch((err) => {
+        console.warn('[Backup] Gagal kirim backup ke DM Owner:', err?.message || err);
+        return null;
+      });
+      if (dmRes && dmRes.sent > 0) {
+        console.log(`[Backup] Terkirim ke DM ${dmRes.sent}/${dmRes.totalOwners} Owner.`);
+      }
     } catch (err) {
       console.error('[Backup] Gagal membuat backup otomatis:', err?.message || err);
     }

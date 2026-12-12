@@ -139,8 +139,6 @@ describe('lib/waBotEngine integration flows', () => {
   });
 
   db.createVoucher({ kode: 'HEMAT5K', produk: ['all'], potongan: 5000, limit: 5, active: true });
-  db.setSetting('WA_LOG_GROUP', '120363000000000001@g.us');
-  db.setSetting('WA_TESTIMONI_GROUP', '120363000000000002@g.us');
 
   test('menu, browse categories, checkout with bulk tier + voucher, and pay via Saldo', async () => {
     const buyer = '628111222333';
@@ -177,17 +175,25 @@ describe('lib/waBotEngine integration flows', () => {
     expect(deliveryMsg.text.includes('acc2@mail.com | pass2')).toBe(true);
     expect(deliveryMsg.text.includes('https://tmail.example.com/nflx')).toBe(true);
 
-    // Check log sent to WA_LOG_GROUP & saldo deducted
-    const logMsg = waClient.sent.find((m) => m.target === '120363000000000001@g.us');
-    expect(Boolean(logMsg)).toBe(true);
+    // Check detailed transaction report sent directly to Owner DM (not to any log group) & saldo deducted
+    const ownerReceipt = waClient.sent.find((m) => m.target === '628999000111' && m.text.includes('TRANSAKSI BERHASIL'));
+    expect(Boolean(ownerReceipt)).toBe(true);
+    expect(ownerReceipt.text.includes('HEMAT5K')).toBe(true);
+    expect(ownerReceipt.text.includes('Rp31.000')).toBe(true);
     expect(db.getUserSummary(buyer).saldo).toBe(19000);
 
-    // Send rating 5 -> posts testimoni to WA_TESTIMONI_GROUP
-    waClient.sent.length = 0;
-    await engine.handleIncomingMessage(makeMsg(buyer, 'rate 5', { pushName: 'Sari' }));
-    const testiMsg = waClient.sent.find((m) => m.target === '120363000000000002@g.us');
-    expect(Boolean(testiMsg)).toBe(true);
-    expect(testiMsg.text.includes('TESTIMONI TERVERIFIKASI')).toBe(true);
+    // Send rating 5 -> posts testimoni directly to the Official Main Group when active
+    const mainGroup = '120363000000000099@g.us';
+    db.allowGroup(mainGroup);
+    try {
+      waClient.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg(buyer, 'rate 5', { pushName: 'Sari' }));
+      const testiMsg = waClient.sent.find((m) => m.target === mainGroup);
+      expect(Boolean(testiMsg)).toBe(true);
+      expect(testiMsg.text.includes('TESTIMONI TERVERIFIKASI')).toBe(true);
+    } finally {
+      db.disallowGroup(mainGroup);
+    }
   });
 
   test('QRIS checkout creates framed QR image, locks chat, and finalizes on udah bayar / cek', async () => {
@@ -363,15 +369,6 @@ describe('lib/waBotEngine integration flows', () => {
     const grpNotice = waClient.sent.find((m) => m.target === shopGroup && m.text.includes('chat pribadimu'));
     expect(Boolean(dmCheckout)).toBe(true);
     expect(Boolean(grpNotice)).toBe(true);
-
-    // 8. Owner cannot enable WA_LOG_GROUP as a shop group
-    waClient.sent.length = 0;
-    await engine.handleIncomingMessage({
-      ...makeGrpMsg(owner, '/enablegroup'),
-      chatJid: '120363000000000001@g.us',
-      replyJid: '120363000000000001@g.us',
-    });
-    expect(waClient.sent[0].text.includes('tidak dapat diaktifkan')).toBe(true);
     db.disallowGroup(shopGroup);
   });
 
@@ -530,12 +527,71 @@ describe('lib/waBotEngine integration flows', () => {
       wa2.sent.length = 0;
       await eng2.handleIncomingMessage(makeMsg(buyerId, 'YA', { pushName: 'Rani' }));
       const grpSaldoSuccess = wa2.sent.find((m) => m.target === officialGroup && m.text.includes('TRANSAKSI BERHASIL'));
+      const ownerDmSaldo = wa2.sent.find((m) => m.target === '628999000111' && m.text.includes('TRANSAKSI BERHASIL'));
       expect(Boolean(grpSaldoSuccess)).toBe(true);
+      expect(Boolean(ownerDmSaldo)).toBe(true);
       expect(grpSaldoSuccess.text.includes(`@${buyerId}`)).toBe(true);
       expect(grpSaldoSuccess.text.includes('secpass')).toBe(false);
     } finally {
       db.disallowGroup(officialGroup);
       eng2.stop();
+    }
+  });
+
+  test('scheduled SQLite backup sends document to all OWNER_PHONES via DM only, respects WA_AUTO_SEND_BACKUP, and guards oversized files', async () => {
+    const waMulti = createMockWaClient();
+    const owner1 = '628999000111';
+    const owner2 = '628999000222';
+    const engMulti = createWhatsAppBotEngine({
+      db,
+      waClient: waMulti,
+      shomerchClient: mockShomerch,
+      settings: {
+        NamaBot: 'BackupBot',
+        OwnerPhones: [owner1, owner2],
+        WaAutoSendBackup: true,
+        WaRequireGroupMember: false,
+        WaRequireVerification: false,
+        Shomerch: { QrExpiresIn: 720 },
+      },
+      dataDir: qrDataDir,
+      rootDir: path.resolve(__dirname, '..'),
+      logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
+    });
+
+    const tmpBackup = path.join(qrDataDir, 'test-scheduled-backup.sqlite');
+    fs.writeFileSync(tmpBackup, Buffer.from('SQLITE_TEST_BACKUP_PAYLOAD'));
+
+    try {
+      // 1. Default enabled -> sends document to BOTH owners via DM only (never to any @g.us)
+      db.setSetting('WA_AUTO_SEND_BACKUP', 'true');
+      waMulti.sent.length = 0;
+      const res1 = await engMulti.sendScheduledBackupToOwners(tmpBackup, { delayMs: 0 });
+      expect(res1.sent).toBe(2);
+      expect(res1.oversized).toBe(false);
+      const docs = waMulti.sent.filter((m) => m.type === 'document');
+      expect(docs.length).toBe(2);
+      expect(docs.map((d) => d.target).sort().join(',')).toBe(`${owner1},${owner2}`);
+      expect(docs[0].caption.includes('Backup SQLite Otomatis')).toBe(true);
+
+      // 2. Oversized file -> sends safe text alert to both owners instead of failing WA document upload
+      waMulti.sent.length = 0;
+      const resOver = await engMulti.sendScheduledBackupToOwners(tmpBackup, { delayMs: 0, maxBytes: 5 });
+      expect(resOver.sent).toBe(2);
+      expect(resOver.oversized).toBe(true);
+      expect(waMulti.sent.filter((m) => m.type === 'text' && m.text.includes('melebihi batas kirim WA')).length).toBe(2);
+
+      // 3. Disabled via WA_AUTO_SEND_BACKUP=false -> skips sending
+      db.setSetting('WA_AUTO_SEND_BACKUP', 'false');
+      waMulti.sent.length = 0;
+      const resOff = await engMulti.sendScheduledBackupToOwners(tmpBackup, { delayMs: 0 });
+      expect(resOff.skipped).toBe(true);
+      expect(resOff.sent).toBe(0);
+      expect(waMulti.sent.length).toBe(0);
+    } finally {
+      db.setSetting('WA_AUTO_SEND_BACKUP', 'true');
+      try { fs.unlinkSync(tmpBackup); } catch {}
+      engMulti.stop();
     }
   });
 });

@@ -10,10 +10,11 @@ Bot ini dirancang agar **Grup Resmi Toko tetap ramai, interaktif, dan membangun 
 
 | Aktivitas | Lokasi | Penjelasan |
 | --- | --- | --- |
-| Cek stok, katalog, promo Flash Sale, produk terlaris, cari produk, hitung harga grosir, cek S&K, daftar tunggu restock, mulai order | **Wajib di Grup Resmi** | Menjaga grup tetap hidup & interaktif. Jika member biasa mencoba cek stok / order langsung di DM saat Grup Resmi aktif, bot akan sopan mengarahkan ke Grup Resmi. |
+| Cek stok, katalog, promo Flash Sale, produk terlaris, cari produk, hitung harga grosir, cek S&K, daftar tunggu restock, mulai order | **Wajib di Grup Utama** | Cukup 1 Grup Utama agar grup tetap hidup & interaktif. Jika member biasa mencoba cek stok / order langsung di DM saat Grup Utama aktif, bot sopan mengarahkan ke Grup Utama. |
 | Pendataan & Verifikasi Matematika 1× (member baru) | **CP / DM Bot** | Member baru wajib chat teks apa saja ke CP bot lalu menjawab 1 soal hitung dasar (sekali seumur hidup). |
 | Ringkasan Checkout, Voucher, QRIS 12 menit, Bayar Saldo, Input Email/Kredensial, Pengiriman Akun/TMail | **CP / DM Bot (Privat)** | Data akun, password, saldo, voucher, dan QRIS **tidak pernah bocor ke grup**. |
-| Notifikasi `@Tag` QRIS Terkirim & Transaksi Berhasil | **Grup Resmi (Otomatis)** | Saat QRIS terkirim ke CP & saat order lunas, bot otomatis men-tag `@Pembeli` di Grup Resmi sebagai bukti sosial (tanpa membocorkan data akun/saldo). |
+| Notifikasi `@Tag` QRIS Terkirim, Transaksi Berhasil, Pengumuman Restock, & Testimoni Rating | **Grup Utama (Otomatis)** | Saat QRIS terkirim ke CP, order lunas, restock, atau rating bintang dikirim, bot otomatis tampilkan di Grup Utama (tanpa membocorkan data akun/saldo). |
+| Detail Transaksi Berhasil & Backup SQLite Terjadwal | **DM Semua Owner (`OWNER_PHONES`)** | Tidak perlu grup log terpisah — detail lengkap tiap transaksi sukses dan file `.sqlite` backup berkala dikirim langsung ke DM pribadi semua Owner. |
 | Dompet, Cek Saldo, Top Up Saldo, Riwayat Transaksi, Lihat Ulang Akun, Klaim Garansi, Rating | **CP / DM Bot** | Akses cepat pribadi melalui menu CP (`1–4`) atau perintah teks. |
 | Kontrol penuh & Testing Toko (`👑 PANEL OWNER`) | **CP / DM Owner** | Owner tetap bebas mengetes seluruh alur katalog/order di DM tanpa terblokir aturan grup maupun maintenance. |
 
@@ -25,13 +26,13 @@ Bot ini dirancang agar **Grup Resmi Toko tetap ramai, interaktif, dan membangun 
 
 | Variabel | Contoh / Default | Fungsi |
 | --- | --- | --- |
-| `OWNER_PHONES` | `6281234567890` | Nomor WA Owner (format `628...`, bisa lebih dari 1 dipisah koma). Mendapat akses Panel Owner & bypass semua gerbang. |
-| `WA_GROUP_MODE` | `allowlist` | Mode operasi grup: `allowlist` (hanya grup yang diaktifkan — disarankan), `all` (semua grup kecuali log/testi), `off` (DM saja). |
-| `WA_GROUP_INVITE_URL` | `https://chat.whatsapp.com/...` | Link undangan Grup Resmi. Ditampilkan otomatis kepada non-member atau saat mengarahkan belanja ke grup. |
-| `WA_REQUIRE_GROUP_MEMBER` | `true` | Jika `true`, hanya member aktif Grup Resmi yang bisa mengakses bot di DM/CP. |
+| `OWNER_PHONES` | `6281234567890` | Nomor WA Owner (format `628...`, bisa lebih dari 1 dipisah koma). Mendapat Panel Owner, laporan detail tiap transaksi berhasil, alert payment, dan backup SQLite otomatis via DM. |
+| `WA_GROUP_MODE` | `allowlist` | Mode operasi grup: `allowlist` (hanya Grup Utama yang diaktifkan — disarankan), `all` (semua grup), `off` (DM saja). |
+| `WA_GROUP_INVITE_URL` | `https://chat.whatsapp.com/...` | Link undangan Grup Utama Resmi. Ditampilkan otomatis kepada non-member atau saat mengarahkan belanja ke grup. |
+| `WA_REQUIRE_GROUP_MEMBER` | `true` | Jika `true`, hanya member aktif Grup Utama yang bisa mengakses bot di DM/CP. |
 | `WA_REQUIRE_VERIFICATION` | `true` | Jika `true`, member baru wajib chat ke CP & jawab 1 soal matematika simpel sekali seumur hidup. |
-| `WA_LOG_GROUP` | `120363...@g.us` | Grup khusus log internal seluruh transaksi berhasil (otomatis dikecualikan dari grup belanja). |
-| `WA_TESTIMONI_GROUP` | `120363...@g.us` *(opsional)* | Grup testimoni rating bintang (`rate 1–5`). Jika kosong, testimoni otomatis dikirim ke Grup Resmi utama. |
+| `BACKUP_INTERVAL_HOURS` | `6` | Interval backup SQLite otomatis dalam jam (`1–24`). Tersimpan lokal di `Database/Backups/` (retensi 14 hari). |
+| `WA_AUTO_SEND_BACKUP` | `true` | Jika `true`, setiap backup SQLite terjadwal otomatis dikirim sebagai dokumen `.sqlite` ke **DM pribadi semua nomor `OWNER_PHONES`** (tidak pernah ke grup; jika > 50 MB dikirim pengingat unduh via Admin Panel). |
 | `SHOMERCH_API_KEY` | `shm_live_...` | API Key gateway QRIS SHOMERCH. |
 | `SHOMERCH_WEBHOOK_SECRET` | `whsec_...` | Secret HMAC-SHA256 untuk verifikasi pembayaran real-time. Jika kosong, bot otomatis fallback ke polling berkala. |
 | `SHOMERCH_QR_EXPIRES_IN` | `720` | Batas waktu QRIS dalam detik (`720` detik = **12 menit**). |
@@ -47,12 +48,10 @@ Bot ini dirancang agar **Grup Resmi Toko tetap ramai, interaktif, dan membangun 
 3. **Via 8-Digit Pairing Code**: Isi `WA_PAIRING_PHONE=628...` di `.env`, jalankan `npm start`, lalu masukkan 8 karakter kode di **WhatsApp HP → Perangkat Tertaut → Tautkan dengan nomor telepon**.
 4. Jika sesi WA rusak / gagal tersambung ulang, jalankan `npm run wa:reset` (menghapus folder `Database/wa_auth` dengan aman tanpa menyentuh database SQLite) lalu pairing ulang.
 
-### 2.3 Aktivasi Grup Resmi, Log, & Testimoni
-1. Masukkan nomor bot ke **Grup Resmi Toko**.
-2. Owner ketik `/getid` di dalam grup tersebut → salin JID `...@g.us`.
-3. Owner ketik `/enablegroup` langsung di Grup Resmi (atau tambahkan JID tersebut di Website Admin Panel → **Database & Pengaturan → Pengaturan Bot → Grup Belanja Resmi Aktif**).
-4. Isi link invite grup di `WA_GROUP_INVITE_URL` (via `.env` atau Admin Panel Web).
-5. *(Opsional)* Masukkan bot ke Grup Log Transaksi, ketik `/getid`, lalu masukkan JID-nya ke `WA_LOG_GROUP`.
+### 2.3 Aktivasi 1 Grup Utama Toko
+1. Masukkan nomor bot ke **Grup Utama Toko** (cukup 1 grup saja — tidak perlu grup log maupun grup testimoni terpisah).
+2. Owner ketik `/enablegroup` langsung di Grup Utama tersebut (atau ketik `/getid` lalu tambahkan JID `...@g.us` di Website Admin Panel → **Database & Pengaturan → Pengaturan Bot → Grup Belanja Resmi Aktif**).
+3. Isi link invite grup di `WA_GROUP_INVITE_URL` (via `.env` atau Admin Panel Web).
 
 ---
 
@@ -87,7 +86,7 @@ Saat Owner mengirim `menu` atau `halo` di chat pribadi bot, bot menampilkan **Pa
 | Perintah | Fungsi |
 | --- | --- |
 | `/getid` | Menampilkan JID Grup (`...@g.us`), pengirim, dan status aktif/nonaktif grup tersebut. |
-| `/enablegroup` | Mengaktifkan grup sebagai **Grup Belanja Resmi** sekaligus menyegarkan daftar member grup ke cache memori. *(Otomatis ditolak pada Grup Log/Testimoni).* |
+| `/enablegroup` | Mengaktifkan grup sebagai **Grup Utama Resmi** sekaligus menyegarkan daftar member grup ke cache memori. |
 | `/disablegroup` | Menonaktifkan bot belanja di grup tersebut. |
 | `/groupstatus` | Mengecek mode grup global, status grup ini, status Wajib Member, status Wajib Verifikasi, dan JID grup. |
 | `/pushstok` | Mengirim papan stok ready terbaru ke grup (mendukung swipe-reply `1` atau `1 beli` dari member). |
@@ -218,10 +217,10 @@ Akses Website Admin Panel melalui `ADMIN_WEB_URL` (atau `http://IP_SERVER:PORT` 
    - **Antrean Tinjauan Pembayaran Manual**: Menampilkan seluruh late payment / gagal fulfill (filter `Menunggu` / `Semua`) dengan tombol 1-klik **Tandai Selesai**.
 3. **Tab `Pengaturan Bot`**:
    - Upload **Banner Utama Bot** (`PNG/JPG/WEBP` maks. 2 MB).
-   - Pengaturan Identitas & Grup WA: `BOT_NAME`, `WA_GROUP_INVITE_URL`, `WA_GROUP_MODE`, `WA_LOG_GROUP`, `WA_TESTIMONI_GROUP`, `CUSTOMER_SERVICE`, `OWNER_CONTACT_URL`, `CHANNEL_STORE`, `ADMIN_WEB_URL`.
-   - Pengaturan Keamanan Akses & Maintenance: toggle `WA_REQUIRE_GROUP_MEMBER`, `WA_REQUIRE_VERIFICATION`, `MAINTENANCE_MODE`, dan teks `MAINTENANCE_MESSAGE`.
+   - Pengaturan Identitas & Grup Utama WA: `BOT_NAME`, `WA_GROUP_INVITE_URL`, `WA_GROUP_MODE`, `CUSTOMER_SERVICE`, `OWNER_CONTACT_URL`, `CHANNEL_STORE`, `ADMIN_WEB_URL`.
+   - Pengaturan Keamanan Akses, Backup Owner, & Maintenance: toggle `WA_REQUIRE_GROUP_MEMBER`, `WA_REQUIRE_VERIFICATION`, `WA_AUTO_SEND_BACKUP` (kirim backup SQLite terjadwal ke DM semua Owner), `MAINTENANCE_MODE`, dan teks `MAINTENANCE_MESSAGE`.
    - Kustomisasi template teks bot (langsung aktif tanpa restart server).
-   - **Manajemen Grup Belanja Resmi Aktif**: Lihat, tambah (`...@g.us`), atau hapus grup belanja aktif langsung dari web.
+   - **Manajemen Grup Belanja Resmi Aktif**: Lihat, tambah (`...@g.us`), atau hapus Grup Utama aktif langsung dari web.
    - **Ubah Password Admin**: Ganti password login Admin Panel dengan aman (min. 8 karakter).
 
 ---
@@ -230,10 +229,10 @@ Akses Website Admin Panel melalui `ADMIN_WEB_URL` (atau `http://IP_SERVER:PORT` 
 
 | Masalah | Solusi Cepat |
 | --- | --- |
-| Bot tidak merespons di grup | Pastikan grup sudah diaktifkan via `/enablegroup` (cek dengan `/groupstatus`), `WA_GROUP_MODE` bukan `off`, dan pesan memakai awalan `.` / `!` / `/` atau *swipe-reply* pesan bot. |
+| Bot tidak merespons di grup | Pastikan Grup Utama sudah diaktifkan via `/enablegroup` (cek dengan `/groupstatus`), `WA_GROUP_MODE` bukan `off`, dan pesan memakai awalan `.` / `!` / `/` atau *swipe-reply* pesan bot. |
 | Member grup ditolak sebagai "bukan member" | Minta Owner ketik `/enablegroup` sekali lagi (memaksa refresh daftar peserta grup) atau tunggu maks. 5 menit untuk sinkronisasi otomatis. Pastikan bot masih berada di dalam grup tersebut. |
 | User kesulitan verifikasi matematika | Owner bisa bantu 1-klik **Verifikasi** di Website Admin Panel → **User & Saldo**. |
 | WhatsApp terputus terus / error pairing `401 loggedOut` | Hentikan server, jalankan `npm run wa:reset`, lalu `npm start` dan scan QR / masukkan Pairing Code baru. Database transaksi & stok tetap aman. |
 | Ada alert `LATE_PAY` atau `MANUAL_REVIEW` | Cek mutasi asli di dashboard SHOMERCH. Setelah selesai ditangani manual (kirim produk manual / tambah saldo manual dengan alasan audit), tutup antrean lewat `/resolve <TRXID>` atau tab **Payment & Review**. |
-| Backup & Pemulihan Database | Backup otomatis berjalan berkala di folder `Database/Backups/` (retensi 14 hari). Anda juga bisa unduh kapan saja lewat `/backup` di DM Owner atau tombol **Download `.sqlite`** di Admin Panel. |
+| Backup & Pemulihan Database | Backup otomatis berjalan tiap `BACKUP_INTERVAL_HOURS` jam ke folder `Database/Backups/` (retensi 14 hari) **dan otomatis dikirim ke DM pribadi semua `OWNER_PHONES`** (selama `WA_AUTO_SEND_BACKUP=true` & ukuran ≤ 50 MB). Anda juga bisa unduh kapan saja lewat `/backup` di DM Owner atau tombol **Download `.sqlite`** di Admin Panel. |
 | Cek kesehatan sebelum deploy / update | Jalankan `npm run preflight` di terminal untuk memeriksa syntax, native modules, seluruh unit/integration tests, dan batas ukuran bundle Admin Panel. |

@@ -54,8 +54,6 @@ function parseBool(value, fallback = false) {
 
 const WaAuthDir = pick(['WA_AUTH_DIR'], './Database/wa_auth');
 const WaPairingPhone = normalizePhoneDigits(pick(['WA_PAIRING_PHONE'], ''));
-const WaLogGroup = pick(['WA_LOG_GROUP', 'CHANNEL_LOG'], '');
-const WaTestimoniGroup = pick(['WA_TESTIMONI_GROUP', 'CHANNEL_TESTIMONI'], '');
 const WaLogLevel = pick(['WA_LOG_LEVEL'], 'silent');
 const WaAllowSelfChat = parseBool(pick(['WA_ALLOW_SELF_CHAT'], 'false'), false);
 const WaDebug = parseBool(pick(['WA_DEBUG'], 'false'), false);
@@ -64,6 +62,7 @@ const WaGroupMode = ['allowlist', 'all', 'off'].includes(rawGroupMode) ? rawGrou
 const WaGroupInviteUrl = normalizeHttpUrl(pick(['WA_GROUP_INVITE_URL'], ''), '');
 const WaRequireGroupMember = parseBool(pick(['WA_REQUIRE_GROUP_MEMBER'], 'true'), true);
 const WaRequireVerification = parseBool(pick(['WA_REQUIRE_VERIFICATION'], 'true'), true);
+const WaAutoSendBackup = parseBool(pick(['WA_AUTO_SEND_BACKUP'], 'true'), true);
 
 const ChannelStore = process.env.CHANNEL_STORE || '';
 
@@ -104,8 +103,6 @@ module.exports = {
   ImagePath,
   WaAuthDir,
   WaPairingPhone,
-  WaLogGroup,
-  WaTestimoniGroup,
   WaLogLevel,
   WaAllowSelfChat,
   WaDebug,
@@ -113,6 +110,7 @@ module.exports = {
   WaGroupInviteUrl,
   WaRequireGroupMember,
   WaRequireVerification,
+  WaAutoSendBackup,
   Shomerch,
   ChannelStore,
   CS,
