@@ -127,9 +127,12 @@ async function main() {
 
   const waClient = createWhatsAppClient({
     authDir: WA_AUTH_DIR,
+    qrImagePath: path.join(DATA_DIR, 'wa_qr.png'),
     pairingPhone: settings.WaPairingPhone,
     logLevel: settings.WaLogLevel,
     botName: settings.NamaBot,
+    allowSelfChat: settings.WaAllowSelfChat,
+    debug: settings.WaDebug,
     resolveSavedJid: (whatsappId) => AdminDb.getUserJid(whatsappId),
     resolveLidToWhatsappId: (lid) => AdminDb.findWhatsappIdByLid(lid),
     onLidMapped: (whatsappId, lid) => AdminDb.linkUserLid(whatsappId, lid),

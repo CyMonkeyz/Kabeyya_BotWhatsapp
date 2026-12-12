@@ -44,11 +44,21 @@ const NamaBot = pick(['BOT_NAME', 'NAMA_BOT'], 'Kabeyya Auto Order');
 const OwnerPhones = parseOwnerPhones(pick(['OWNER_PHONES', 'OWNER_IDS'], ''));
 const ImagePath = pick(['BOT_IMAGE_PATH', 'IMAGE_PATH'], './KabeyyaImage.jpg');
 
+function parseBool(value, fallback = false) {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return fallback;
+  if (['1', 'true', 'yes', 'on'].includes(raw)) return true;
+  if (['0', 'false', 'no', 'off'].includes(raw)) return false;
+  return fallback;
+}
+
 const WaAuthDir = pick(['WA_AUTH_DIR'], './Database/wa_auth');
 const WaPairingPhone = normalizePhoneDigits(pick(['WA_PAIRING_PHONE'], ''));
 const WaLogGroup = pick(['WA_LOG_GROUP', 'CHANNEL_LOG'], '');
 const WaTestimoniGroup = pick(['WA_TESTIMONI_GROUP', 'CHANNEL_TESTIMONI'], '');
 const WaLogLevel = pick(['WA_LOG_LEVEL'], 'silent');
+const WaAllowSelfChat = parseBool(pick(['WA_ALLOW_SELF_CHAT'], 'false'), false);
+const WaDebug = parseBool(pick(['WA_DEBUG'], 'false'), false);
 
 const ChannelStore = process.env.CHANNEL_STORE || '';
 
@@ -92,6 +102,8 @@ module.exports = {
   WaLogGroup,
   WaTestimoniGroup,
   WaLogLevel,
+  WaAllowSelfChat,
+  WaDebug,
   Shomerch,
   ChannelStore,
   CS,
@@ -103,4 +115,5 @@ module.exports = {
   normalizePhoneDigits,
   parseOwnerPhones,
   normalizeHttpUrl,
+  parseBool,
 };

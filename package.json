@@ -18,8 +18,9 @@
     "dev:admin": "vite --host 127.0.0.1 --port 5173",
     "build:admin": "vite build",
     "check:bundle": "node scripts/check-bundle.js",
+    "wa:reset": "node scripts/reset-wa-auth.js",
     "test": "node vendor/jest/bin/jest.js",
-    "preflight": "node --check index.js && node --check settings.js && node --check lib/db.js && node --check lib/waJid.js && node --check lib/waMessages.js && node --check lib/waBotEngine.js && node --check lib/whatsappClient.js && node --check lib/messages.js && node --check lib/pricing.js && node --check lib/shomerchClient.js && node --check lib/qrisFrame.js && node --check lib/paymentVerification.js && node --check lib/pendingFlows.js && node --check lib/abuseGuard.js && node --check lib/databaseHealth.js && node --check admin/server.js && node --check scripts/ensure-native.js && node --check scripts/verify-native.js && npm run verify:native && npm test && npm run build:admin && npm run check:bundle",
+    "preflight": "node --check index.js && node --check settings.js && node --check lib/db.js && node --check lib/waJid.js && node --check lib/waMessages.js && node --check lib/waBotEngine.js && node --check lib/whatsappClient.js && node --check lib/messages.js && node --check lib/pricing.js && node --check lib/shomerchClient.js && node --check lib/qrisFrame.js && node --check lib/paymentVerification.js && node --check lib/pendingFlows.js && node --check lib/abuseGuard.js && node --check lib/databaseHealth.js && node --check admin/server.js && node --check scripts/ensure-native.js && node --check scripts/verify-native.js && node --check scripts/reset-wa-auth.js && npm run verify:native && npm test && npm run build:admin && npm run check:bundle",
     "verify:native": "node scripts/verify-native.js",
     "postinstall": "node scripts/ensure-native.js && npm run build:admin"
   },

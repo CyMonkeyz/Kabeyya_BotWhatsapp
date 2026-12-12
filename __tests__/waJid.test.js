@@ -29,7 +29,8 @@ describe('lib/waJid', () => {
       pushName: 'Budi',
     });
     expect(withAlt.whatsappId).toBe('6281234567890');
-    expect(withAlt.replyJid).toBe('6281234567890@s.whatsapp.net');
+    expect(withAlt.chatJid).toBe('9988776655@lid');
+    expect(withAlt.replyJid).toBe('9988776655@lid');
     expect(withAlt.isGroup).toBe(false);
     expect(withAlt.pushName).toBe('Budi');
   });
