@@ -6,6 +6,7 @@ const path = require('path');
 const {
   unwrapMessageContent,
   extractMessageText,
+  extractContextMetadata,
   parseMessageTimestamp,
   formatPairingCode,
   validatePairingPhone,
@@ -164,5 +165,29 @@ describe('lib/whatsappClient Baileys v7 hardening', () => {
     expect(isSelfChatMessage({ key: { remoteJid: '999999@lid', remoteJidAlt: '62895634595634@s.whatsapp.net' } }, sockUser)).toBe(true);
     expect(isSelfChatMessage({ key: { remoteJid: '6281111111111@s.whatsapp.net' } }, sockUser)).toBe(false);
     expect(isSelfChatMessage({ key: { remoteJid: '120363012345678901@g.us' } }, sockUser)).toBe(false);
+  });
+
+  test('extractContextMetadata detects reply-to-bot, mention-bot, quotedMessageId, and botPhone', () => {
+    const store = createSentMessageStore(10, 20);
+    store.rememberId('3EB0BOTMSG001');
+    const sockUser = { id: '62895634595634:2@s.whatsapp.net', lid: '1122334455:2@lid' };
+
+    const replyMeta = extractContextMetadata({
+      message: {
+        extendedTextMessage: {
+          text: '1 beli',
+          contextInfo: {
+            stanzaId: '3EB0BOTMSG001',
+            participant: '62895634595634@s.whatsapp.net',
+            mentionedJid: ['62895634595634@s.whatsapp.net'],
+          },
+        },
+      },
+    }, sockUser, store);
+
+    expect(replyMeta.quotedMessageId).toBe('3EB0BOTMSG001');
+    expect(replyMeta.isReplyToBot).toBe(true);
+    expect(replyMeta.isMentioningBot).toBe(true);
+    expect(replyMeta.botPhone).toBe('62895634595634');
   });
 });

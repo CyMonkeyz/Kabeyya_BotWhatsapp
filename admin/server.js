@@ -465,6 +465,10 @@ function startAdminServer(options = {}) {
         return res.status(400).json({ ok: false, error: 'INVALID_JSON' });
       }
 
+      if (databaseHealth.isMaintenance()) {
+        return res.status(503).json({ ok: false, error: 'DATABASE_MAINTENANCE' });
+      }
+
       res.status(200).json({ ok: true });
 
       if (typeof options.onShomerchWebhook === 'function') {
@@ -709,17 +713,31 @@ function startAdminServer(options = {}) {
   });
 
   app.delete('/api/products/:id', requireAuth, (req, res) => {
-    if (!deleteProduct(Number(req.params.id), req.admin.id)) return fail(res, 404, 'Produk tidak ditemukan.');
-    ok(res);
+    try {
+      if (!deleteProduct(Number(req.params.id), req.admin.id)) return fail(res, 404, 'Produk tidak ditemukan.');
+      ok(res);
+    } catch (err) {
+      if (err?.message === 'PRODUCT_HAS_ACTIVE_RESERVATION') {
+        return fail(res, 409, 'Produk tidak dapat dihapus karena masih ada tagihan QRIS / reservasi stok aktif.', err.message);
+      }
+      fail(res, 400, err?.message || 'Gagal menghapus produk.');
+    }
   });
 
   app.post('/api/products/bulk', requireAuth, (req, res) => {
     const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
     if (!ids.length) return fail(res, 400, 'Pilih minimal satu produk.');
-    if (req.body.action === 'delete') return ok(res, bulkDeleteProducts(ids, req.admin.id));
-    if (req.body.action === 'activate') return ok(res, bulkSetProductActive(ids, true, req.admin.id));
-    if (req.body.action === 'deactivate') return ok(res, bulkSetProductActive(ids, false, req.admin.id));
-    return fail(res, 400, 'Aksi bulk produk tidak dikenal.');
+    try {
+      if (req.body.action === 'delete') return ok(res, bulkDeleteProducts(ids, req.admin.id));
+      if (req.body.action === 'activate') return ok(res, bulkSetProductActive(ids, true, req.admin.id));
+      if (req.body.action === 'deactivate') return ok(res, bulkSetProductActive(ids, false, req.admin.id));
+      return fail(res, 400, 'Aksi bulk produk tidak dikenal.');
+    } catch (err) {
+      if (err?.message === 'PRODUCT_HAS_ACTIVE_RESERVATION') {
+        return fail(res, 409, 'Sebagian produk masih memiliki tagihan QRIS / reservasi stok aktif sehingga tidak bisa dihapus.', err.message);
+      }
+      return fail(res, 400, err?.message || 'Aksi bulk produk gagal.');
+    }
   });
 
   app.get('/api/products/:id/stock', requireAuth, (req, res) => {
@@ -807,14 +825,28 @@ function startAdminServer(options = {}) {
   });
 
   app.put('/api/stock/:id', requireAuth, (req, res) => {
-    const item = updateStockItem(Number(req.params.id), req.body.value, req.admin.id);
-    if (!item) return fail(res, 404, 'Stok tidak ditemukan.');
-    ok(res, { item });
+    try {
+      const item = updateStockItem(Number(req.params.id), req.body.value, req.admin.id);
+      if (!item) return fail(res, 404, 'Stok tidak ditemukan.');
+      ok(res, { item });
+    } catch (err) {
+      if (err?.message === 'STOCK_ITEM_LOCKED') {
+        return fail(res, 409, 'Stok tidak dapat diubah karena sedang di-booking QRIS atau sudah terjual.', err.message);
+      }
+      fail(res, 400, err?.message || 'Gagal memperbarui stok.');
+    }
   });
 
   app.delete('/api/stock/:id', requireAuth, (req, res) => {
-    if (!deleteStockItem(Number(req.params.id), req.admin.id)) return fail(res, 404, 'Stok tidak ditemukan.');
-    ok(res);
+    try {
+      if (!deleteStockItem(Number(req.params.id), req.admin.id)) return fail(res, 404, 'Stok tidak ditemukan.');
+      ok(res);
+    } catch (err) {
+      if (err?.message === 'STOCK_ITEM_LOCKED') {
+        return fail(res, 409, 'Stok tidak dapat dihapus karena sedang di-booking QRIS atau sudah terjual.', err.message);
+      }
+      fail(res, 400, err?.message || 'Gagal menghapus stok.');
+    }
   });
 
   app.get('/api/products/:id/bulk-tiers', requireAuth, (req, res) => {

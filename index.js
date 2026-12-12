@@ -165,6 +165,9 @@ async function main() {
     getPendingFlow: (flowType, whatsappId) => AdminDb.getPendingFlow(flowType, whatsappId),
     finalizeFlow: (flow, meta) => engine.finalizeVerifiedPayment(flow, meta),
     expireFlow: (flow, meta) => engine.expireVerifiedPayment(flow, meta),
+    findClosedFlow: (refId) => AdminDb.findClosedPaymentFlow(refId),
+    handleLatePayment: (closedFlow, meta) => engine.handleLatePayment(closedFlow, meta),
+    claimWebhookEventId: (eventId, meta) => AdminDb.claimWebhookEventId(eventId, meta),
     isProviderUsed: (providerRef) => Boolean(
       AdminDb.db.prepare('SELECT 1 FROM mutasi_used WHERE key = ?').get(String(providerRef || ''))
     ),

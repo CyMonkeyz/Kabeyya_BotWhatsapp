@@ -59,6 +59,8 @@ const WaTestimoniGroup = pick(['WA_TESTIMONI_GROUP', 'CHANNEL_TESTIMONI'], '');
 const WaLogLevel = pick(['WA_LOG_LEVEL'], 'silent');
 const WaAllowSelfChat = parseBool(pick(['WA_ALLOW_SELF_CHAT'], 'false'), false);
 const WaDebug = parseBool(pick(['WA_DEBUG'], 'false'), false);
+const rawGroupMode = pick(['WA_GROUP_MODE'], 'allowlist').toLowerCase();
+const WaGroupMode = ['allowlist', 'all', 'off'].includes(rawGroupMode) ? rawGroupMode : 'allowlist';
 
 const ChannelStore = process.env.CHANNEL_STORE || '';
 
@@ -104,6 +106,7 @@ module.exports = {
   WaLogLevel,
   WaAllowSelfChat,
   WaDebug,
+  WaGroupMode,
   Shomerch,
   ChannelStore,
   CS,

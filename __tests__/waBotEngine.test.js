@@ -155,7 +155,7 @@ describe('lib/waBotEngine integration flows', () => {
 
     await engine.handleIncomingMessage(makeMsg(buyer, 'beli NFLX1B 2'));
     const coText = waClient.sent[waClient.sent.length - 1].text;
-    expect(coText.includes('Harga Grosir')).toBe(true);
+    expect(coText.includes('(Grosir)')).toBe(true);
     expect(coText.includes('36.000')).toBe(true);
 
     // Apply voucher HEMAT5K -> 36.000 - 5.000 = 31.000
@@ -188,7 +188,7 @@ describe('lib/waBotEngine integration flows', () => {
     expect(testiMsg.text.includes('TESTIMONI TERVERIFIKASI')).toBe(true);
   });
 
-  test('QRIS checkout creates framed QR image, locks chat, and finalizes on cek', async () => {
+  test('QRIS checkout creates framed QR image, locks chat, and finalizes on udah bayar / cek', async () => {
     const buyer = '628444555666';
     waClient.sent.length = 0;
     await engine.handleIncomingMessage(makeMsg(buyer, 'beli NFLX1B 1', { pushName: 'Dodi' }));
@@ -203,9 +203,9 @@ describe('lib/waBotEngine integration flows', () => {
     await engine.handleIncomingMessage(makeMsg(buyer, 'menu', { pushName: 'Dodi' }));
     expect(waClient.sent[0].text.includes('Tagihan QRIS Masih Aktif')).toBe(true);
 
-    // Sending "cek" verifies via mockShomerch (PAID) and delivers acc3
+    // Sending natural "udah bayar" verifies via mockShomerch (PAID) and delivers acc3
     waClient.sent.length = 0;
-    await engine.handleIncomingMessage(makeMsg(buyer, 'cek', { pushName: 'Dodi' }));
+    await engine.handleIncomingMessage(makeMsg(buyer, 'udah bayar', { pushName: 'Dodi' }));
     const delivered = waClient.sent.find((m) => m.target === buyer && m.text.includes('acc3@mail.com | pass3'));
     expect(Boolean(delivered)).toBe(true);
     expect(db.getPendingFlow('order', buyer)).toBeNull();
@@ -215,7 +215,7 @@ describe('lib/waBotEngine integration flows', () => {
     const buyer = '628777888999';
     waClient.sent.length = 0;
     await engine.handleIncomingMessage(makeMsg(buyer, 'beli CANVA1B'));
-    expect(waClient.sent[0].text.includes('Stok produk ini sedang habis')).toBe(true);
+    expect(waClient.sent[0].text.includes('Stok sedang habis')).toBe(true);
 
     await engine.handleIncomingMessage(makeMsg(buyer, '1'));
     expect(db.hasStockAlert(buyer, emptyProd.id)).toBe(true);
@@ -234,8 +234,31 @@ describe('lib/waBotEngine integration flows', () => {
     expect(waClient.sent[0].text.includes('invite-link-1')).toBe(true);
   });
 
-  test('owner commands work including /getid in group, /status, /maintenance, and /bc disabled', async () => {
+  test('owner vs customer DM experience and owner commands (/getid, /status, /maintenance, /bc, 9-14 shortcuts)', async () => {
     const owner = '628999000111';
+    const customer = '628111222333';
+
+    // Owner sees PANEL OWNER with 9-14 shortcuts; customer sees MENU UTAMA without owner shortcuts
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(owner, 'menu'));
+    expect(waClient.sent[0].text.includes('PANEL OWNER')).toBe(true);
+    expect(waClient.sent[0].text.includes('*9.*')).toBe(true);
+
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(owner, '9'));
+    expect(waClient.sent[0].text.includes('STATUS SISTEM')).toBe(true);
+
+    // Customer typing "9" or "/status" CANNOT access owner commands
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(customer, 'menu'));
+    expect((waClient.sent[0].caption || waClient.sent[0].text).includes('PANEL OWNER')).toBe(false);
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(customer, '9'));
+    expect(waClient.sent[0].text.includes('STATUS SISTEM')).toBe(false);
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(customer, '/status'));
+    expect(waClient.sent[0].text.includes('Khusus Owner')).toBe(true);
+
     waClient.sent.length = 0;
     await engine.handleIncomingMessage(makeMsg(owner, '/getid', {
       chatJid: '120363099999999@g.us',
@@ -254,12 +277,137 @@ describe('lib/waBotEngine integration flows', () => {
     expect(waClient.sent[0].text.includes('DIAKTIFKAN')).toBe(true);
 
     waClient.sent.length = 0;
-    await engine.handleIncomingMessage(makeMsg('628111222333', 'menu'));
+    await engine.handleIncomingMessage(makeMsg(customer, 'menu'));
     expect(waClient.sent[0].text.includes('TOKO SEDANG PEMELIHARAAN')).toBe(true);
 
     await engine.handleIncomingMessage(makeMsg(owner, '/maintenance off'));
     waClient.sent.length = 0;
     await engine.handleIncomingMessage(makeMsg(owner, '/status'));
-    expect(waClient.sent[0].text.includes('STATUS BOT')).toBe(true);
+    expect(waClient.sent[0].text.includes('STATUS SISTEM')).toBe(true);
+  });
+
+  test('group ramean features: allowlist, silent ignore casual chat, stock board, price calculator, S&K, and multi-user swipe-reply to DM', async () => {
+    db.addStock(prod.id, ['grp1@mail.com:p1', 'grp2@mail.com:p2', 'grp3@mail.com:p3']);
+    const owner = '628999000111';
+    const memberA = '628101010101';
+    const memberB = '628202020202';
+    const shopGroup = '120363088888888@g.us';
+
+    const makeGrpMsg = (uid, text, extra = {}) => ({
+      chatJid: shopGroup,
+      replyJid: shopGroup,
+      senderJid: `${uid}@s.whatsapp.net`,
+      senderDmJid: `${uid}@s.whatsapp.net`,
+      whatsappId: uid,
+      isGroup: true,
+      pushName: extra.pushName || 'Member',
+      text,
+      quotedMessageId: extra.quotedMessageId || '',
+      isReplyToBot: Boolean(extra.isReplyToBot),
+      isMentioningBot: Boolean(extra.isMentioningBot),
+      botPhone: '628000000000',
+    });
+
+    // 1. Before /enablegroup -> .menu is silently ignored
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, '.menu'));
+    expect(waClient.sent.length).toBe(0);
+
+    // 2. Owner enables group -> confirmed
+    await engine.handleIncomingMessage(makeGrpMsg(owner, '/enablegroup'));
+    expect(waClient.sent[0].text.includes('Diaktifkan')).toBe(true);
+
+    // 3. Casual chat without prefix/mention/reply -> 100% silently ignored!
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, 'halo guys'));
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, '1'));
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, 'netflix bagus gak'));
+    expect(waClient.sent.length).toBe(0);
+
+    // 4. .stok posts Live Stock Board grouped by category with wholesale tag
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, '.stok'));
+    expect(waClient.sent.length).toBe(1);
+    expect(waClient.sent[0].target).toBe(shopGroup);
+    expect(waClient.sent[0].text.includes('PAPAN STOK')).toBe(true);
+    expect(waClient.sent[0].text.includes('🏷️')).toBe(true);
+    const boardText = waClient.sent[0].text;
+    const nflxLineMatch = /\*(\d+)\.\*\s+\*Netflix Private 1B\*/.exec(boardText);
+    expect(Boolean(nflxLineMatch)).toBe(true);
+    const nflxNum = nflxLineMatch[1];
+    const boardMsgId = `m_${waClient.sent.length}`;
+
+    // 5. .harga NFLX1B 2 calculates wholesale price & savings
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, '.harga NFLX1B 2'));
+    expect(waClient.sent[0].text.includes('KALKULATOR HARGA GROSIR')).toBe(true);
+    expect(waClient.sent[0].text.includes('Rp36.000')).toBe(true);
+
+    // 6. .snk NFLX1B shows warranty S&K
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, '.snk NFLX1B'));
+    expect(waClient.sent[0].text.includes('Dilarang ganti password')).toBe(true);
+
+    // 7. Multi-user swipe-reply on SAME board message:
+    // Member A replies NFLX1B's exact board number -> detail in group
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberA, nflxNum, { quotedMessageId: boardMsgId, isReplyToBot: true }));
+    expect(waClient.sent[0].target).toBe(shopGroup);
+    expect(waClient.sent[0].text.includes('Netflix Private 1B')).toBe(true);
+
+    // Member B replies "<num> beli 2" -> checkout sent to Member B's PRIVATE DM, only 1-line notice in group!
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeGrpMsg(memberB, `${nflxNum} beli 2`, { quotedMessageId: boardMsgId, isReplyToBot: true, pushName: 'Budi' }));
+    const dmCheckout = waClient.sent.find((m) => m.target === `${memberB}@s.whatsapp.net` && m.text.includes('RINGKASAN CHECKOUT'));
+    const grpNotice = waClient.sent.find((m) => m.target === shopGroup && m.text.includes('chat pribadimu'));
+    expect(Boolean(dmCheckout)).toBe(true);
+    expect(Boolean(grpNotice)).toBe(true);
+
+    // 8. Owner cannot enable WA_LOG_GROUP as a shop group
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage({
+      ...makeGrpMsg(owner, '/enablegroup'),
+      chatJid: '120363000000000001@g.us',
+      replyJid: '120363000000000001@g.us',
+    });
+    expect(waClient.sent[0].text.includes('tidak dapat diaktifkan')).toBe(true);
+  });
+
+  test('fast DM UX: smart direct search, direct code, quick-buy 1 qris, back navigation b, and instant topup 15k', async () => {
+    const user = '628303030303';
+    waClient.sent.length = 0;
+
+    // Direct product name search without typing "cari"
+    await engine.handleIncomingMessage(makeMsg(user, 'netflix'));
+    expect(waClient.sent[0].text.includes('HASIL CARI')).toBe(true);
+
+    // Select item 1 -> detail, then quick back "b" -> returns to search
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(user, '1'));
+    expect(waClient.sent[0].text.includes('Netflix Private 1B')).toBe(true);
+
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(user, 'b'));
+    expect(waClient.sent[0].text.includes('HASIL CARI')).toBe(true);
+
+    // Direct product code "NFLX1B" -> opens detail, then "1 qris" skips checkout step!
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(user, 'NFLX1B'));
+    expect(waClient.sent[0].text.includes('Netflix Private 1B')).toBe(true);
+
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(user, '1 qris'));
+    expect(Boolean(waClient.sent.find((m) => m.type === 'image' && m.caption.includes('TAGIHAN QRIS')))).toBe(true);
+
+    // Clean up pending order so we can test instant topup 15k
+    await engine.expireVerifiedPayment({
+      flowType: 'order',
+      whatsappId: user,
+      data: db.getPendingFlow('order', user),
+    }, { reason: 'canceled', source: 'system' });
+
+    waClient.sent.length = 0;
+    await engine.handleIncomingMessage(makeMsg(user, 'topup 15k'));
+    expect(waClient.sent[0].text.includes('KONFIRMASI TOP UP SALDO')).toBe(true);
+    expect(waClient.sent[0].text.includes('Rp15.000')).toBe(true);
   });
 });

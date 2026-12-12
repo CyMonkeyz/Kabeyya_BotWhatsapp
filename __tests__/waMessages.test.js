@@ -1,7 +1,14 @@
 'use strict';
 
 const {
+  DIVIDER,
+  formatRupiah,
   formatHomeCaption,
+  formatOwnerHomeCaption,
+  formatGroupMenuCaption,
+  formatGroupStockBoard,
+  formatPriceCalculatorCaption,
+  formatManualReviewList,
   formatProductDelivery,
   formatOrderSummary,
   formatWaitlistRestockAlert,
@@ -12,7 +19,10 @@ const {
 } = require('../lib/waMessages');
 
 describe('lib/waMessages', () => {
-  test('formats home menu in WhatsApp Markdown without raw HTML tags', () => {
+  test('formats home menu in WhatsApp Markdown without raw HTML tags or wide dividers', () => {
+    expect(DIVIDER.length <= 20).toBe(true);
+    expect(formatRupiah(25000)).toBe('Rp25.000');
+
     const text = formatHomeCaption({
       botName: 'Kabeyya WA',
       userId: '6281234567890',
@@ -25,8 +35,64 @@ describe('lib/waMessages', () => {
     });
     expect(text.includes('*KABEYYA WA — AUTO ORDER*')).toBe(true);
     expect(text.includes('*1.*')).toBe(true);
+    expect(text.includes('Rp25.000')).toBe(true);
     expect(text.includes('<b>')).toBe(false);
     expect(text.includes('<code>')).toBe(false);
+    expect(text.includes('PANEL OWNER')).toBe(false);
+  });
+
+  test('formats distinct Owner panel menu, Group menu, Live Stock Board, Price Calculator, and Manual Review queue', () => {
+    const ownerHome = formatOwnerHomeCaption({
+      botName: 'Kabeyya WA',
+      maintenance: false,
+      pendingQris: 3,
+      stockCount: 50,
+      todayTransactions: 10,
+      todayOmzet: 250000,
+      openReviews: 2,
+      activeFlashSales: 1,
+    });
+    expect(ownerHome.includes('PANEL OWNER')).toBe(true);
+    expect(ownerHome.includes('Rp250.000')).toBe(true);
+    expect(ownerHome.includes('*14.*')).toBe(true);
+    expect(ownerHome.includes('/review')).toBe(true);
+
+    const grpMember = formatGroupMenuCaption({ botName: 'Kabeyya WA', isOwner: false, activeFlashSales: 1 });
+    expect(grpMember.includes('MENU GRUP')).toBe(true);
+    expect(grpMember.includes('/enablegroup')).toBe(false);
+
+    const grpOwner = formatGroupMenuCaption({ botName: 'Kabeyya WA', isOwner: true, activeFlashSales: 1 });
+    expect(grpOwner.includes('/enablegroup')).toBe(true);
+    expect(grpOwner.includes('/pushstok')).toBe(true);
+
+    const board = formatGroupStockBoard({
+      botName: 'Kabeyya WA',
+      items: [{ id: 1, nama: 'Netflix 1B', kode: 'NF1B', category: 'Streaming', harga: 25000, stok: 8 }],
+      bulkMap: new Map([[1, [{ min_qty: 3, price_per_unit: 20000 }]]]),
+    });
+    expect(board.includes('PAPAN STOK')).toBe(true);
+    expect(board.includes('🏷️')).toBe(true);
+    expect(board.includes('Rp25.000')).toBe(true);
+
+    const calc = formatPriceCalculatorCaption({
+      item: { nama: 'Netflix 1B', kode: 'NF1B' },
+      quantity: 5,
+      normalPrice: 25000,
+      unitPrice: 20000,
+      total: 100000,
+      isBulkTier: true,
+      stock: 10,
+      isGroup: true,
+    });
+    expect(calc.includes('KALKULATOR HARGA GROSIR')).toBe(true);
+    expect(calc.includes('Hemat: *Rp25.000* (20%)')).toBe(true);
+    expect(calc.includes('.beli NF1B 5')).toBe(true);
+
+    const revText = formatManualReviewList([
+      { trxid: 'ORD-LATE-1', whatsapp_id: '628111', amount: 15022, reason: 'late_payment_canceled', created_at: '2026-12-12T10:00:00Z' },
+    ]);
+    expect(revText.includes('ORD-LATE-1')).toBe(true);
+    expect(revText.includes('/resolve <TRXID>')).toBe(true);
   });
 
   test('formats stock lines as Email | Password while preserving URLs', () => {
@@ -61,7 +127,7 @@ describe('lib/waMessages', () => {
     expect(messages[0].includes('<b>')).toBe(false);
   });
 
-  test('formats waitlist alert, warranty report, and masked testimoni post', () => {
+  test('formats waitlist alert, warranty report, and masked testimoni post cleanly without broken nested markdown', () => {
     expect(maskBuyerName('Andi Wijaya')).toBe('An*****');
     const waitlist = formatWaitlistRestockAlert({
       productName: 'Spotify Fam',
@@ -86,5 +152,6 @@ describe('lib/waMessages', () => {
     });
     expect(testi.includes('Si**')).toBe(true);
     expect(testi.includes('(5/5)')).toBe(true);
+    expect(testi.includes('_Terima kasih sudah belanja di_ *KabeyyaB2B*!')).toBe(true);
   });
 });

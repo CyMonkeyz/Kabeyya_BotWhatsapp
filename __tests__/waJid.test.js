@@ -35,11 +35,24 @@ describe('lib/waJid', () => {
     expect(withAlt.pushName).toBe('Budi');
   });
 
-  test('identifies group and broadcast JIDs accurately', () => {
+  test('identifies group and broadcast JIDs accurately and computes private senderDmJid for group members', () => {
     expect(isGroupJid('120363012345678901@g.us')).toBe(true);
     expect(isGroupJid('6281234567890@s.whatsapp.net')).toBe(false);
     expect(isStatusOrBroadcastJid('status@broadcast')).toBe(true);
     expect(isStatusOrBroadcastJid('1203630@newsletter')).toBe(true);
     expect(isStatusOrBroadcastJid('6281234567890@s.whatsapp.net')).toBe(false);
+
+    const groupMsg = extractSenderIdentity({
+      key: {
+        remoteJid: '120363012345678901@g.us',
+        participant: '99887766@lid',
+        participantAlt: '6281234567890@s.whatsapp.net',
+      },
+      pushName: 'Riko',
+    });
+    expect(groupMsg.isGroup).toBe(true);
+    expect(groupMsg.chatJid).toBe('120363012345678901@g.us');
+    expect(groupMsg.whatsappId).toBe('6281234567890');
+    expect(groupMsg.senderDmJid).toBe('6281234567890@s.whatsapp.net');
   });
 });
