@@ -61,6 +61,9 @@ const WaAllowSelfChat = parseBool(pick(['WA_ALLOW_SELF_CHAT'], 'false'), false);
 const WaDebug = parseBool(pick(['WA_DEBUG'], 'false'), false);
 const rawGroupMode = pick(['WA_GROUP_MODE'], 'allowlist').toLowerCase();
 const WaGroupMode = ['allowlist', 'all', 'off'].includes(rawGroupMode) ? rawGroupMode : 'allowlist';
+const WaGroupInviteUrl = normalizeHttpUrl(pick(['WA_GROUP_INVITE_URL'], ''), '');
+const WaRequireGroupMember = parseBool(pick(['WA_REQUIRE_GROUP_MEMBER'], 'true'), true);
+const WaRequireVerification = parseBool(pick(['WA_REQUIRE_VERIFICATION'], 'true'), true);
 
 const ChannelStore = process.env.CHANNEL_STORE || '';
 
@@ -107,6 +110,9 @@ module.exports = {
   WaAllowSelfChat,
   WaDebug,
   WaGroupMode,
+  WaGroupInviteUrl,
+  WaRequireGroupMember,
+  WaRequireVerification,
   Shomerch,
   ChannelStore,
   CS,

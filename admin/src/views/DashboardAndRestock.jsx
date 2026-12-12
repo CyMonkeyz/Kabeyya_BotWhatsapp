@@ -34,7 +34,7 @@ export function DashboardView({ stats, payment, onRefresh, onOpenRestock, onNavi
         <div className="kpi">
           <div className="kpi-label"><span>User & Saldo Beredar</span><Layers size={14} /></div>
           <div className="kpi-val">{idr(s.totalUserSaldo)}</div>
-          <div className="kpi-meta">{num(s.userCount)} user terdaftar</div>
+          <div className="kpi-meta">{num(s.userCount)} user · {num(s.verifiedUserCount)} terverifikasi</div>
         </div>
         <div className="kpi">
           <div className="kpi-label"><span>Payment SHOMERCH</span><CreditCard size={14} /></div>
@@ -50,6 +50,19 @@ export function DashboardView({ stats, payment, onRefresh, onOpenRestock, onNavi
           </div>
         </div>
       </div>
+
+      {Number(s.openManualReviewsCount || 0) > 0 ? (
+        <div className="card" style={{ borderColor: '#f59e0b', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
+          <AlertTriangle size={18} color="#f59e0b" />
+          <div style={{ flex: 1 }}>
+            <div className="cell-main">Ada {num(s.openManualReviewsCount)} Tinjauan Pembayaran Manual</div>
+            <div className="cell-sub">Pembayaran terlambat / gagal kirim tercatat aman tanpa auto-refund. Segera cek & selesaikan.</div>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => onNavigate('system', 'payment')}>
+            Tinjau Sekarang <ArrowRight size={13} />
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid-2">
         <div className="card">
@@ -199,6 +212,7 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(initialProductId);
   const [text, setText] = useState('');
+  const [notifyRestock, setNotifyRestock] = useState(true);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -302,12 +316,13 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
     try {
       const res = await api(`/api/products/${selected.id}/stock/bulk-add`, {
         method: 'POST',
-        body: { text },
+        body: { text, notifyRestock },
       });
       const skipped = Number(res.duplicate || 0) + Number(res.alreadyExists || 0);
       const notes = [`+${res.added} stok masuk`];
       if (skipped) notes.push(`${skipped} duplikat/sudah ada dilewati`);
-      if (res.waitlistNotified) notes.push(`${res.waitlistNotified} waitlist di-chat WA`);
+      if (res.groupNotified) notes.push(`${res.groupNotified} grup WA diinfo`);
+      if (res.waitlistNotified) notes.push(`${res.waitlistNotified} CP waitlist di-chat${res.waitlistQueued ? ' (antrean)' : ''}`);
       onToast(`${selected.nama}: ${notes.join(' · ')}`, res.added > 0 ? 'ok' : 'err');
       setSessionLog((prev) => [{
         id: Date.now(),
@@ -315,6 +330,7 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
         kode: selected.kode,
         added: Number(res.added || 0),
         skipped,
+        groups: Number(res.groupNotified || 0),
         waitlist: Number(res.waitlistNotified || 0),
       }, ...prev.slice(0, 7)]);
       setText('');
@@ -458,6 +474,18 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
                 </div>
               ) : null}
 
+              <label className="check-row" style={{ padding: '4px 0' }}>
+                <input
+                  type="checkbox"
+                  checked={notifyRestock}
+                  onChange={(e) => setNotifyRestock(e.target.checked)}
+                />
+                <span>
+                  <Bell size={12} style={{ verticalAlign: -2 }} /> Beri tahu restock ke <b>Grup WA Resmi</b> & <b>CP user waitlist</b>
+                  {selected.waitlistCount > 0 ? ` (${selected.waitlistCount} menunggu)` : ''}
+                </span>
+              </label>
+
               <div className="toolbar" style={{ paddingTop: 4 }}>
                 <div className="spacer" />
                 <button type="button" className="btn" onClick={runPreview} disabled={busy || !rawStats.nonEmpty}>
@@ -467,11 +495,6 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
                   <Zap size={14} /> {busy ? 'Menyimpan...' : `Simpan ${preview ? preview.validCount : rawStats.nonEmpty} Stok`}
                 </button>
               </div>
-              {selected.waitlistCount > 0 ? (
-                <div className="hint">
-                  <Bell size={12} style={{ verticalAlign: -2 }} /> {selected.waitlistCount} user di waitlist akan otomatis menerima chat WA dari bot begitu stok berhasil ditambahkan.
-                </div>
-              ) : null}
             </>
           ) : <Empty text="Pilih produk di sebelah kiri untuk mulai Bulk Restock." />}
         </div>
@@ -488,7 +511,7 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
                     <th>Produk</th>
                     <th>Masuk</th>
                     <th>Duplikat</th>
-                    <th>Waitlist WA</th>
+                    <th>Notifikasi WA</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -497,7 +520,11 @@ export function BulkRestockView({ initialProductId = null, onToast, onChanged })
                       <td><b>{entry.product}</b> <span className="cell-sub mono">{entry.kode}</span></td>
                       <td><span className="badge badge-ok">+{entry.added}</span></td>
                       <td className="cell-sub">{entry.skipped}</td>
-                      <td className="cell-sub">{entry.waitlist > 0 ? `${entry.waitlist} user` : '—'}</td>
+                      <td className="cell-sub">
+                        {entry.groups > 0 || entry.waitlist > 0
+                          ? `${entry.groups > 0 ? `${entry.groups} grup` : ''}${entry.groups > 0 && entry.waitlist > 0 ? ' · ' : ''}${entry.waitlist > 0 ? `${entry.waitlist} CP` : ''}`
+                          : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

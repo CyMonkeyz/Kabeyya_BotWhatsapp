@@ -36,10 +36,16 @@ async function requestJson(baseUrl, pathname, { method = 'GET', body, cookie = '
 describe('admin/server.js WhatsApp API', () => {
   test('health, auth, waitlist WA notify on bulk restock, user saldo, CSV export, and broadcast disabled', async () => {
     const waSent = [];
+    const restockSnapshots = [];
+    let msgSeq = 0;
     const mockBot = {
       isConnected: () => true,
       getStatus: () => ({ connected: true, user: { id: '628000111222@s.whatsapp.net', name: 'KabeyyaWA' } }),
-      sendText: async (target, text) => { waSent.push({ target, text }); },
+      sendText: async (target, text) => {
+        msgSeq += 1;
+        waSent.push({ target, text });
+        return { key: { id: `adm_msg_${msgSeq}`, remoteJid: target, fromMe: true } };
+      },
     };
 
     const instance = startAdminServer({
@@ -47,6 +53,7 @@ describe('admin/server.js WhatsApp API', () => {
       host: '127.0.0.1',
       bot: mockBot,
       waitlistDelayMs: 0,
+      onGroupRestockPosted: (sent, snapshot) => { restockSnapshots.push({ sent, snapshot }); },
     });
 
     try {
@@ -76,10 +83,11 @@ describe('admin/server.js WhatsApp API', () => {
       const bcRes = await requestJson(baseUrl, '/api/broadcasts', { cookie });
       expect(bcRes.status).toBe(404);
 
-      // 4. Settings omit Force Join
+      // 4. Settings omit Force Join and expose new Group/Verification settings
       const settingsRes = await requestJson(baseUrl, '/api/settings', { cookie });
       expect(settingsRes.status).toBe(200);
       expect(settingsRes.data.settings.FORCE_JOIN_ENABLED).toBe(undefined);
+      expect(settingsRes.data.settings.WA_GROUP_MODE).toBe('allowlist');
 
       // 5. Create category & product, add waitlist subscriber, bulk restock triggers WA DM
       await requestJson(baseUrl, '/api/categories', {
@@ -145,6 +153,98 @@ describe('admin/server.js WhatsApp API', () => {
       const csvRes = await requestJson(baseUrl, '/api/transactions/export.csv', { cookie });
       expect(csvRes.status).toBe(200);
       expect(String(csvRes.data).startsWith('id,whatsapp_id,')).toBe(true);
+
+      // 9. Revision 4: Groups management + User Verification + Bulk Restock Checkbox (Group + CP)
+      const officialGroup = '120363044455566@g.us';
+      const addGrp = await requestJson(baseUrl, '/api/groups', {
+        method: 'POST',
+        cookie,
+        csrf,
+        body: { jid: officialGroup },
+      });
+      expect(addGrp.status).toBe(200);
+      expect(addGrp.data.groups.includes(officialGroup)).toBe(true);
+
+      // Manual verify Nadia, keep UnverifUser unverified
+      const verRes = await requestJson(baseUrl, '/api/users/628555111222/verify', {
+        method: 'POST',
+        cookie,
+        csrf,
+        body: { verified: true },
+      });
+      expect(verRes.status).toBe(200);
+      expect(verRes.data.user.verified).toBe(1);
+
+      const filteredUsers = await requestJson(baseUrl, '/api/users?verified=1&q=628555111222', { cookie });
+      expect(filteredUsers.status).toBe(200);
+      expect(filteredUsers.data.users.length).toBe(1);
+
+      db.ensureUser('628555999000', { first_name: 'Unverif' });
+      db.setUserVerified('628555999000', false);
+      db.subscribeStockAlert('628555111222', productId);
+      db.subscribeStockAlert('628555999000', productId);
+
+      // Restock with notifyRestock: true -> Group Card (with snapshot) + Verified CP DM only!
+      waSent.length = 0;
+      restockSnapshots.length = 0;
+      const notifyOnRes = await requestJson(baseUrl, `/api/products/${productId}/stock/bulk-add`, {
+        method: 'POST',
+        cookie,
+        csrf,
+        body: { text: 'spot3@mail.com:pw3', notifyRestock: true },
+      });
+      expect(notifyOnRes.status).toBe(200);
+      expect(notifyOnRes.data.groupNotified).toBe(1);
+      expect(notifyOnRes.data.waitlistNotified).toBe(1);
+      expect(Boolean(waSent.find((m) => m.target === officialGroup && m.text.includes('RESTOCK BARU MASUK')))).toBe(true);
+      expect(Boolean(waSent.find((m) => m.target === '628555111222' && m.text.includes('Halo *Nadia*')))).toBe(true);
+      expect(Boolean(waSent.find((m) => m.target === '628555999000'))).toBe(false);
+      expect(restockSnapshots.length).toBe(1);
+      expect(restockSnapshots[0].snapshot.items[0]).toBe('SPOT1B');
+
+      // Restock with notifyRestock: false -> ZERO WA messages sent!
+      waSent.length = 0;
+      const notifyOffRes = await requestJson(baseUrl, `/api/products/${productId}/stock/bulk-add`, {
+        method: 'POST',
+        cookie,
+        csrf,
+        body: { text: 'spot4@mail.com:pw4', notifyRestock: false },
+      });
+      expect(notifyOffRes.status).toBe(200);
+      expect(notifyOffRes.data.groupNotified).toBe(0);
+      expect(notifyOffRes.data.waitlistNotified).toBe(0);
+      expect(waSent.length).toBe(0);
+
+      // Clean up group
+      const delGrp = await requestJson(baseUrl, `/api/groups/${encodeURIComponent(officialGroup)}`, {
+        method: 'DELETE',
+        cookie,
+        csrf,
+      });
+      expect(delGrp.status).toBe(200);
+      expect(delGrp.data.groups.includes(officialGroup)).toBe(false);
+
+      // 10. Revision 4: Manual Payment Reviews list & 1-click Resolve
+      db.recordManualPaymentReviewTx({
+        flowType: 'order',
+        whatsappId: '628555111222',
+        trxid: 'ORD-ADM-REV-1',
+        providerRef: 'prov_adm_rev_1',
+        amount: 12055,
+        reason: 'late_payment_canceled',
+        data: { kode: 'SPOT1B', jumlah: 1 },
+      });
+      const revList = await requestJson(baseUrl, '/api/payment/reviews?status=open', { cookie });
+      expect(revList.status).toBe(200);
+      expect(Boolean(revList.data.reviews.find((r) => r.trxid === 'ORD-ADM-REV-1'))).toBe(true);
+
+      const revResolve = await requestJson(baseUrl, '/api/payment/reviews/ORD-ADM-REV-1/resolve', {
+        method: 'POST',
+        cookie,
+        csrf,
+      });
+      expect(revResolve.status).toBe(200);
+      expect(revResolve.data.review.status).toBe('resolved');
     } finally {
       await instance.close();
     }

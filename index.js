@@ -182,6 +182,7 @@ async function main() {
     bot: waClient,
     shomerchClient,
     onShomerchWebhook: (payload, meta) => paymentVerifier.handleWebhookEvent(payload, meta),
+    onGroupRestockPosted: (sent, snapshot) => engine.registerGroupSnapshot(sent, snapshot),
   });
 
   let isShuttingDown = false;

@@ -142,7 +142,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       qrisRateLimit: { capacity: 10, windowMs: 60_000, postCancelCooldownMs: 0 },
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -216,7 +216,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       qrisRateLimit: { capacity: 10, windowMs: 60_000, postCancelCooldownMs: 0 },
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -272,7 +272,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       qrisRateLimit: { capacity: 10, windowMs: 60_000, postCancelCooldownMs: 0 },
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -348,7 +348,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: { isConfigured: () => true, hasWebhookSecret: () => false },
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       now: () => fakeNow,
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -401,7 +401,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa1,
       shomerchClient: { isConfigured: () => true, hasWebhookSecret: () => false },
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
     });
@@ -418,7 +418,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa2,
       shomerchClient: { isConfigured: () => true, hasWebhookSecret: () => false },
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
     });
@@ -468,7 +468,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       isDatabaseReady: () => dbReady,
       qrisRateLimit: { capacity: 3, windowMs: 300_000, postCancelCooldownMs: 20_000 },
@@ -529,7 +529,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       qrisRateLimit: { capacity: 10, windowMs: 60_000, postCancelCooldownMs: 0, maxCancelsPerHour: 10 },
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -622,7 +622,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: shomerch,
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       qrisRateLimit: { capacity: 10, windowMs: 60_000, postCancelCooldownMs: 0, maxCancelsPerHour: 10 },
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
@@ -673,7 +673,7 @@ describe('Security & Payment Hardening Audit Suite', () => {
       db,
       waClient: wa,
       shomerchClient: { isConfigured: () => true, hasWebhookSecret: () => false },
-      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaGroupMode: 'allowlist', Shomerch: { QrExpiresIn: 720 } },
+      settings: { NamaBot: 'SecBot', OwnerPhones: [ownerPhone], WaGroupMode: 'allowlist', WaRequireGroupMember: false, WaRequireVerification: false, Shomerch: { QrExpiresIn: 720 } },
       dataDir: qrDataDir,
       logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
     });
@@ -737,6 +737,96 @@ describe('Security & Payment Hardening Audit Suite', () => {
     expect(wa.sent.length).toBe(1);
     expect(wa.sent[0].target).toBe(pubGroup);
     expect(wa.sent[0].text.includes('https://wa.me/628000999?text=beli%20PRIV1%201')).toBe(true);
+    db.disallowGroup(pubGroup);
     engine.stop();
+  });
+
+  test('strict group membership gate, math verification anti-brute-force lockout, and group-only DM enforcement', async () => {
+    const officialGroup = '120363088888888@g.us';
+    const members = new Set(['628777000222']);
+    let fakeNow = Date.now();
+
+    const wa = createMockWa();
+    wa.isGroupMember = async (_groupJids, { whatsappId }) => members.has(String(whatsappId));
+
+    const engine = createWhatsAppBotEngine({
+      db,
+      waClient: wa,
+      shomerchClient: { isConfigured: () => true, hasWebhookSecret: () => false },
+      settings: {
+        NamaBot: 'SecBot',
+        OwnerPhones: [ownerPhone],
+        WaGroupMode: 'allowlist',
+        WaGroupInviteUrl: 'https://chat.whatsapp.com/OfficialTest',
+        WaRequireGroupMember: true,
+        WaRequireVerification: true,
+        Shomerch: { QrExpiresIn: 720 },
+      },
+      dataDir: qrDataDir,
+      now: () => fakeNow,
+      logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
+    });
+
+    db.allowGroup(officialGroup);
+    try {
+      // 1. Non-member tries DM -> blocked with official group invite link
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000111', 'halo'));
+      expect(wa.sent.length).toBe(1);
+      expect(wa.sent[0].text.includes('KHUSUS MEMBER GRUP RESMI')).toBe(true);
+      expect(wa.sent[0].text.includes('https://chat.whatsapp.com/OfficialTest')).toBe(true);
+      expect(db.isUserVerified('628777000111')).toBe(false);
+
+      // 2. Group member sends any text -> gets simple math challenge & persisted in SQLite
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', 'halo min'));
+      expect(wa.sent.length).toBe(1);
+      expect(wa.sent[0].text.includes('VERIFIKASI MEMBER')).toBe(true);
+      const ch1 = db.getUserVerificationChallenge('628777000222');
+      expect(Boolean(ch1 && ch1.question)).toBe(true);
+
+      // 3. Wrong answers 3x -> generates fresh question (cycle 1), wrong 3x again -> 5-min lockout (cycle 2)!
+      for (let i = 0; i < 6; i += 1) {
+        const cur = db.getUserVerificationChallenge('628777000222');
+        const wrongAnswer = String(Number(cur.answer) + 77);
+        await engine.handleIncomingMessage(makeMsg('628777000222', wrongAnswer));
+      }
+      const locked = db.getUserVerificationChallenge('628777000222');
+      expect(locked.lockedUntil > fakeNow).toBe(true);
+
+      // Trying during lockout -> rejected immediately
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', 'halo'));
+      expect(wa.sent[0].text.includes('Terlalu banyak percobaan')).toBe(true);
+
+      // 4. Advance clock past 5 minutes -> fresh question -> answer correctly -> permanently verified!
+      fakeNow += 6 * 60 * 1000;
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', 'tes'));
+      const ch2 = db.getUserVerificationChallenge('628777000222');
+      expect(Boolean(ch2 && ch2.question)).toBe(true);
+
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', String(ch2.answer)));
+      expect(db.isUserVerified('628777000222')).toBe(true);
+      expect(wa.sent[0].text.includes('VERIFIKASI BERHASIL')).toBe(true);
+
+      // 5. Verified member tries to shop in DM -> redirected to Official Group!
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', 'stok'));
+      expect(wa.sent[0].text.includes('BELANJA & CEK STOK DI GRUP')).toBe(true);
+
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000222', 'beli PRIV1 1'));
+      expect(wa.sent[0].text.includes('BELANJA & CEK STOK DI GRUP')).toBe(true);
+
+      // 6. Owner bypasses both gates & group-only restriction in DM!
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg(ownerPhone, 'stok'));
+      expect(wa.sent[0].text.includes('BELANJA & CEK STOK DI GRUP')).toBe(false);
+    } finally {
+      db.disallowGroup(officialGroup);
+      engine.stop();
+    }
   });
 });

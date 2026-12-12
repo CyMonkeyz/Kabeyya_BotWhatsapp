@@ -23,12 +23,12 @@ function createMockWaClient() {
     sent,
     isConnected: () => true,
     getStatus: () => ({ connected: true, user: { id: '628000000000:1@s.whatsapp.net', name: 'KabeyyaBot' } }),
-    sendText: async (target, text) => {
-      sent.push({ type: 'text', target, text });
+    sendText: async (target, text, options = {}) => {
+      sent.push({ type: 'text', target, text, options });
       return { key: { id: `m_${sent.length}` } };
     },
-    sendImage: async (target, image, caption) => {
-      sent.push({ type: 'image', target, image, caption });
+    sendImage: async (target, image, caption, options = {}) => {
+      sent.push({ type: 'image', target, image, caption, options });
       return { key: { id: `m_${sent.length}` } };
     },
     sendDocument: async (target, file, fileName, caption) => {
@@ -90,6 +90,8 @@ describe('lib/waBotEngine integration flows', () => {
       OwnerPhones: ['628999000111'],
       AdminWebUrl: 'http://localhost:3000',
       ImagePath: path.resolve(__dirname, '..', 'KabeyyaImage.jpg'),
+      WaRequireGroupMember: false,
+      WaRequireVerification: false,
       Shomerch: { QrExpiresIn: 720 },
     },
     dataDir: qrDataDir,
@@ -370,6 +372,7 @@ describe('lib/waBotEngine integration flows', () => {
       replyJid: '120363000000000001@g.us',
     });
     expect(waClient.sent[0].text.includes('tidak dapat diaktifkan')).toBe(true);
+    db.disallowGroup(shopGroup);
   });
 
   test('fast DM UX: smart direct search, direct code, quick-buy 1 qris, back navigation b, and instant topup 15k', async () => {
@@ -409,5 +412,130 @@ describe('lib/waBotEngine integration flows', () => {
     await engine.handleIncomingMessage(makeMsg(user, 'topup 15k'));
     expect(waClient.sent[0].text.includes('KONFIRMASI TOP UP SALDO')).toBe(true);
     expect(waClient.sent[0].text.includes('Rp15.000')).toBe(true);
+  });
+
+  test('group-first ecosystem: @tag QRIS-sent & Order-Success notices, group verification gate, and .ingatkan waitlist', async () => {
+    db.addStock(prod.id, ['tag1@mail.com:secpass1', 'tag2@mail.com:secpass2']);
+    const officialGroup = '120363099911122@g.us';
+    const buyerId = '628515151515';
+    const buyerMentionJid = `${buyerId}@s.whatsapp.net`;
+
+    const wa2 = createMockWaClient();
+    wa2.isGroupMember = async () => true;
+
+    const eng2 = createWhatsAppBotEngine({
+      db,
+      waClient: wa2,
+      shomerchClient: mockShomerch,
+      settings: {
+        NamaBot: 'Kabeyya Official',
+        OwnerPhones: ['628999000111'],
+        WaGroupMode: 'allowlist',
+        WaGroupInviteUrl: 'https://chat.whatsapp.com/KabeyyaStore',
+        WaRequireGroupMember: true,
+        WaRequireVerification: true,
+        Shomerch: { QrExpiresIn: 720 },
+      },
+      dataDir: qrDataDir,
+      rootDir: path.resolve(__dirname, '..'),
+      logger: { log: () => {}, warn: () => {}, error: () => {}, info: () => {} },
+    });
+
+    const ver2 = createPaymentVerificationService({
+      shomerchClient: mockShomerch,
+      listPendingFlows: () => eng2.listPendingPaymentFlows(),
+      getPendingFlow: (flowType, whatsappId) => db.getPendingFlow(flowType, whatsappId),
+      finalizeFlow: (flow, meta) => eng2.finalizeVerifiedPayment(flow, meta),
+      expireFlow: (flow, meta) => eng2.expireVerifiedPayment(flow, meta),
+      isProviderUsed: (providerRef) => Boolean(
+        db.db.prepare('SELECT 1 FROM mutasi_used WHERE key = ?').get(String(providerRef || ''))
+      ),
+      manualCooldownMs: 0,
+      logger: { info: () => {}, error: () => {} },
+    });
+    eng2.setPaymentVerifier(ver2);
+
+    const makeOfficialGrp = (text) => ({
+      chatJid: officialGroup,
+      replyJid: officialGroup,
+      senderJid: buyerMentionJid,
+      senderDmJid: buyerMentionJid,
+      senderGroupMentionJid: buyerMentionJid,
+      whatsappId: buyerId,
+      isGroup: true,
+      pushName: 'Rani',
+      text,
+      botPhone: '628000000000',
+    });
+
+    db.allowGroup(officialGroup);
+    try {
+      // 1. Unverified member tries .stok in group -> tagged reminder to verify in CP
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeOfficialGrp('.stok'));
+      expect(wa2.sent.length).toBe(1);
+      expect(wa2.sent[0].target).toBe(officialGroup);
+      expect(wa2.sent[0].text.includes(`@${buyerId}`)).toBe(true);
+      expect(wa2.sent[0].options?.mentions?.[0]).toBe(buyerMentionJid);
+
+      // 2. Member chats DM -> gets math challenge -> solves it -> verified!
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeMsg(buyerId, 'halo', { pushName: 'Rani' }));
+      const ch = db.getUserVerificationChallenge(buyerId);
+      expect(Boolean(ch && ch.question)).toBe(true);
+      await eng2.handleIncomingMessage(makeMsg(buyerId, String(ch.answer), { pushName: 'Rani' }));
+      expect(db.isUserVerified(buyerId)).toBe(true);
+
+      // 3. Verified member DM menu shows streamlined CP menu (1-4), and .ingatkan works in group
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeMsg(buyerId, 'menu', { pushName: 'Rani' }));
+      const menuOut = wa2.sent[0].caption || wa2.sent[0].text || '';
+      expect(menuOut.includes('MENU PRIBADI (CP)')).toBe(true);
+
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeOfficialGrp('.ingatkan CANVA1B'));
+      expect(wa2.sent[0].text.includes('daftar tunggu')).toBe(true);
+      expect(db.hasStockAlert(buyerId, emptyProd.id)).toBe(true);
+
+      // 4. Start order from group -> QRIS sent to DM + @tag QRIS-sent notice posted in group!
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeOfficialGrp('.beli NFLX1B 1'));
+      expect(Boolean(wa2.sent.find((m) => m.target === buyerMentionJid && m.text.includes('RINGKASAN CHECKOUT')))).toBe(true);
+
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeMsg(buyerId, '1', { pushName: 'Rani' }));
+      const dmQris = wa2.sent.find((m) => m.type === 'image' && m.target === buyerMentionJid);
+      const grpQrisTag = wa2.sent.find((m) => m.target === officialGroup && m.text.includes('TAGIHAN QRIS TERKIRIM'));
+      expect(Boolean(dmQris)).toBe(true);
+      expect(Boolean(grpQrisTag)).toBe(true);
+      expect(grpQrisTag.text.includes(`@${buyerId}`)).toBe(true);
+      expect(grpQrisTag.options?.mentions?.[0]).toBe(buyerMentionJid);
+
+      // 5. Pay QRIS ("cek") -> DM receives account credentials, Group receives @tag Order-Success WITHOUT credentials!
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeMsg(buyerId, 'cek', { pushName: 'Rani' }));
+      const dmDelivered = wa2.sent.find((m) => m.target === buyerId && m.text.includes('DATA AKUN KAMU'));
+      const grpSuccessTag = wa2.sent.find((m) => m.target === officialGroup && m.text.includes('TRANSAKSI BERHASIL'));
+      expect(Boolean(dmDelivered)).toBe(true);
+      expect(Boolean(grpSuccessTag)).toBe(true);
+      expect(grpSuccessTag.text.includes(`@${buyerId}`)).toBe(true);
+      expect(grpSuccessTag.options?.mentions?.[0]).toBe(buyerMentionJid);
+      expect(grpSuccessTag.text.includes('secpass')).toBe(false);
+
+      // 6. Saldo order started from group also posts @tag Order-Success in group without leaking saldo/password!
+      db.setSaldo(buyerId, 50000);
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeOfficialGrp('.beli NFLX1B 1'));
+      await eng2.handleIncomingMessage(makeMsg(buyerId, '2', { pushName: 'Rani' }));
+      wa2.sent.length = 0;
+      await eng2.handleIncomingMessage(makeMsg(buyerId, 'YA', { pushName: 'Rani' }));
+      const grpSaldoSuccess = wa2.sent.find((m) => m.target === officialGroup && m.text.includes('TRANSAKSI BERHASIL'));
+      expect(Boolean(grpSaldoSuccess)).toBe(true);
+      expect(grpSaldoSuccess.text.includes(`@${buyerId}`)).toBe(true);
+      expect(grpSaldoSuccess.text.includes('secpass')).toBe(false);
+    } finally {
+      db.disallowGroup(officialGroup);
+      eng2.stop();
+    }
   });
 });

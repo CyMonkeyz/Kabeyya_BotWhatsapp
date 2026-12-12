@@ -12,7 +12,12 @@ const appSettings = require('../settings');
 const { createTokenBucketGuard } = require('../lib/abuseGuard');
 const { createDatabaseHealth } = require('../lib/databaseHealth');
 const { DEFAULT_BOT_SETTINGS } = require('../lib/messages');
-const { formatWaitlistRestockAlert } = require('../lib/waMessages');
+const {
+  formatWaitlistRestockAlert,
+  formatGroupRestockCard,
+  formatPersonalRestockDm,
+  formatRupiah,
+} = require('../lib/waMessages');
 const { createShomerchClient } = require('../lib/shomerchClient');
 const {
   db,
@@ -39,6 +44,9 @@ const {
   updateStockItem,
   deleteStockItem,
   listUsers,
+  getUserByWhatsappId,
+  isUserVerified,
+  setUserVerified,
   adjustSaldo,
   setSaldo,
   listTransactions,
@@ -75,6 +83,11 @@ const {
   countStockAlerts,
   listStockAlertsMap,
   consumeStockAlertsForProduct,
+  listAllowedGroups,
+  allowGroup,
+  disallowGroup,
+  listManualPaymentReviews,
+  resolveManualPaymentReview,
 } = require('../lib/db');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -322,30 +335,129 @@ function formatIdr(n = 0) {
   }).format(Number(n || 0));
 }
 
-async function notifyStockWaitlist(bot, product, { delayMs = 1500 } = {}) {
-  if (!bot || typeof bot.sendText !== 'function' || !product?.id) return { notified: 0, total: 0 };
-  if (typeof bot.isConnected === 'function' && !bot.isConnected()) return { notified: 0, total: 0 };
-  const subscribers = consumeStockAlertsForProduct(product.id);
-  if (!subscribers.length) return { notified: 0, total: 0 };
-  const text = formatWaitlistRestockAlert({
-    productName: product.nama,
-    productCode: product.kode,
-    stockCount: Number(product.stok || 0),
-    price: Number(product.harga || 0),
-    formatrupiah: formatIdr,
-  });
-  let notified = 0;
-  for (let idx = 0; idx < subscribers.length; idx += 1) {
-    const whatsappId = subscribers[idx];
-    try {
-      await bot.sendText(whatsappId, text);
-      notified += 1;
-    } catch {}
-    if (idx < subscribers.length - 1 && delayMs > 0) {
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+function getActiveOfficialGroups(savedSettings = null) {
+  const saved = savedSettings || publicSettings();
+  const groupMode = String(saved.WA_GROUP_MODE || appSettings.WaGroupMode || 'allowlist').trim().toLowerCase();
+  if (groupMode === 'off') return [];
+  const logGroup = String(saved.WA_LOG_GROUP || '').trim();
+  const testiGroup = String(saved.WA_TESTIMONI_GROUP || '').trim();
+  return listAllowedGroups().filter((jid) => jid && jid !== logGroup && jid !== testiGroup);
+}
+
+async function notifyStockWaitlist(bot, product, {
+  addedCount = 0,
+  delayMs = 1500,
+  onGroupRestockPosted = null,
+} = {}) {
+  if (!bot || typeof bot.sendText !== 'function' || !product?.id) {
+    return { notified: 0, groupNotified: 0, total: 0, queued: false };
+  }
+  if (typeof bot.isConnected === 'function' && !bot.isConnected()) {
+    return { notified: 0, groupNotified: 0, total: 0, queued: false };
+  }
+
+  const saved = publicSettings();
+  const groupInviteUrl = String(saved.WA_GROUP_INVITE_URL || saved.CHANNEL_STORE || '').trim();
+  const shopGroups = getActiveOfficialGroups(saved);
+  const requireVerify = !['0', 'false', 'no', 'off'].includes(String(saved.WA_REQUIRE_VERIFICATION ?? 'true').trim().toLowerCase());
+  const requireMember = !['0', 'false', 'no', 'off'].includes(String(saved.WA_REQUIRE_GROUP_MEMBER ?? 'true').trim().toLowerCase());
+
+  // 1. Kirim 1 kartu restock ke setiap Grup Resmi aktif (bisa langsung swipe-reply "1 beli"!)
+  let groupNotified = 0;
+  if (shopGroups.length) {
+    const groupCard = formatGroupRestockCard({
+      productName: product.nama,
+      productCode: product.kode,
+      addedCount: Number(addedCount || product.stok || 0),
+      stockCount: Number(product.stok || 0),
+      price: Number(product.harga || 0),
+      formatrupiah: formatRupiah,
+    });
+    for (const groupJid of shopGroups) {
+      try {
+        const sent = await bot.sendText(groupJid, groupCard);
+        groupNotified += 1;
+        if (typeof onGroupRestockPosted === 'function' && sent?.key?.id) {
+          onGroupRestockPosted(sent, { type: 'products', items: [product.kode] });
+        }
+      } catch {}
     }
   }
-  return { notified, total: subscribers.length };
+
+  // 2. Kirim pengingat personal ke CP tiap user waitlist (filter terverifikasi & member aktif jika grup resmi aktif)
+  const rawSubscribers = consumeStockAlertsForProduct(product.id);
+  const eligible = [];
+  for (const whatsappId of rawSubscribers) {
+    if (shopGroups.length && requireVerify && !isUserVerified(whatsappId)) {
+      continue;
+    }
+    const user = getUserByWhatsappId(whatsappId);
+    if (shopGroups.length && requireMember && typeof bot.isGroupMember === 'function') {
+      try {
+        const stillMember = await bot.isGroupMember(shopGroups, {
+          whatsappId,
+          lid: user?.lid || '',
+          jid: user?.jid || '',
+        });
+        if (!stillMember) continue;
+      } catch {}
+    }
+    eligible.push({
+      whatsappId,
+      displayName: user?.first_name || 'Kak',
+    });
+  }
+
+  if (!eligible.length) {
+    return { notified: 0, groupNotified, total: 0, queued: false };
+  }
+
+  const sendOne = async (sub) => {
+    const dmText = shopGroups.length
+      ? formatPersonalRestockDm({
+        displayName: sub.displayName,
+        productName: product.nama,
+        productCode: product.kode,
+        stockCount: Number(product.stok || 0),
+        price: Number(product.harga || 0),
+        groupInviteUrl,
+        formatrupiah: formatRupiah,
+      })
+      : formatWaitlistRestockAlert({
+        productName: product.nama,
+        productCode: product.kode,
+        stockCount: Number(product.stok || 0),
+        price: Number(product.harga || 0),
+        formatrupiah: formatIdr,
+      });
+    await bot.sendText(sub.whatsappId, dmText);
+  };
+
+  const runLoop = async () => {
+    let notified = 0;
+    for (let idx = 0; idx < eligible.length; idx += 1) {
+      try {
+        await sendOne(eligible[idx]);
+        notified += 1;
+      } catch {}
+      if (idx < eligible.length - 1 && delayMs > 0) {
+        const jitter = crypto.randomInt(0, 800);
+        await new Promise((resolve) => setTimeout(resolve, delayMs + jitter));
+      }
+    }
+    return notified;
+  };
+
+  // Jika antrean > 5 user dan delay aktif, jalankan di background agar panel web tidak timeout!
+  if (delayMs > 0 && eligible.length > 5) {
+    setImmediate(() => {
+      runLoop().catch(() => {});
+    });
+    return { notified: eligible.length, groupNotified, total: eligible.length, queued: true };
+  }
+
+  const notified = await runLoop();
+  return { notified, groupNotified, total: eligible.length, queued: false };
 }
 
 function publicSettings() {
@@ -362,6 +474,10 @@ function publicSettings() {
     ...Object.fromEntries(
       Object.entries(DEFAULT_BOT_SETTINGS).map(([key, value]) => [key, saved[key] ?? value])
     ),
+    WA_GROUP_INVITE_URL: saved.WA_GROUP_INVITE_URL ?? appSettings.WaGroupInviteUrl ?? '',
+    WA_GROUP_MODE: saved.WA_GROUP_MODE ?? appSettings.WaGroupMode ?? 'allowlist',
+    WA_REQUIRE_GROUP_MEMBER: saved.WA_REQUIRE_GROUP_MEMBER ?? String(appSettings.WaRequireGroupMember !== false),
+    WA_REQUIRE_VERIFICATION: saved.WA_REQUIRE_VERIFICATION ?? String(appSettings.WaRequireVerification !== false),
   };
 }
 
@@ -770,13 +886,22 @@ function startAdminServer(options = {}) {
     }
     const lines = Array.isArray(rawInput) ? rawInput : rawInput.split(/\r?\n/);
     const result = addStock(productId, lines, req.admin.id);
+    const shouldNotify = req.body.notifyRestock !== false;
     let waitlistNotified = 0;
-    if (options.bot && Number(result?.added || 0) > 0) {
+    let groupNotified = 0;
+    let waitlistQueued = false;
+    if (shouldNotify && options.bot && Number(result?.added || 0) > 0) {
       const updated = getProductById(productId, true);
-      const notifyRes = await notifyStockWaitlist(options.bot, updated, { delayMs: waitlistDelayMs }).catch(() => ({ notified: 0 }));
+      const notifyRes = await notifyStockWaitlist(options.bot, updated, {
+        addedCount: Number(result.added || 0),
+        delayMs: waitlistDelayMs,
+        onGroupRestockPosted: options.onGroupRestockPosted,
+      }).catch(() => ({ notified: 0, groupNotified: 0, queued: false }));
       waitlistNotified = Number(notifyRes.notified || 0);
+      groupNotified = Number(notifyRes.groupNotified || 0);
+      waitlistQueued = Boolean(notifyRes.queued);
     }
-    ok(res, { ...result, waitlistNotified });
+    ok(res, { ...result, waitlistNotified, groupNotified, waitlistQueued });
   });
 
   app.post('/api/products/:id/stock/preview', requireAuth, (req, res) => {
@@ -810,13 +935,22 @@ function startAdminServer(options = {}) {
     }
     const result = bulkAddStock(productId, rawInput, req.admin.id);
     if (!result) return fail(res, 404, 'Produk tidak ditemukan.');
+    const shouldNotify = req.body.notifyRestock !== false;
     let waitlistNotified = 0;
+    let groupNotified = 0;
+    let waitlistQueued = false;
     const updated = Number(result?.added || 0) > 0 ? getProductById(productId, true) : null;
-    if (options.bot && updated) {
-      const notifyRes = await notifyStockWaitlist(options.bot, updated, { delayMs: waitlistDelayMs }).catch(() => ({ notified: 0 }));
+    if (shouldNotify && options.bot && updated) {
+      const notifyRes = await notifyStockWaitlist(options.bot, updated, {
+        addedCount: Number(result.added || 0),
+        delayMs: waitlistDelayMs,
+        onGroupRestockPosted: options.onGroupRestockPosted,
+      }).catch(() => ({ notified: 0, groupNotified: 0, queued: false }));
       waitlistNotified = Number(notifyRes.notified || 0);
+      groupNotified = Number(notifyRes.groupNotified || 0);
+      waitlistQueued = Boolean(notifyRes.queued);
     }
-    ok(res, { ...result, waitlistNotified });
+    ok(res, { ...result, waitlistNotified, groupNotified, waitlistQueued });
   });
 
   app.post('/api/stock/bulk-delete', requireAuth, (req, res) => {
@@ -868,11 +1002,26 @@ function startAdminServer(options = {}) {
     const result = listUsers({
       q: String(req.query.q || ''),
       sort: String(req.query.sort || 'newest'),
+      verified: req.query.verified !== undefined ? String(req.query.verified) : '',
       page: req.query.page,
       limit: req.query.limit,
       paginated: true,
     });
     ok(res, pagePayload(result, 'users'));
+  });
+
+  app.post('/api/users/:whatsappId/verify', requireAuth, (req, res) => {
+    const targetId = decodeURIComponent(String(req.params.whatsappId || '').trim());
+    if (!targetId) return fail(res, 400, 'WhatsApp ID tidak valid.');
+    const existing = getUserByWhatsappId(targetId);
+    if (!existing) return fail(res, 404, 'User tidak ditemukan.');
+    const nextVerified = req.body.verified !== false;
+    try {
+      const user = setUserVerified(targetId, nextVerified, req.admin.id);
+      ok(res, { user });
+    } catch (err) {
+      fail(res, 400, err.message || 'Gagal memperbarui status verifikasi user.');
+    }
   });
 
   app.post('/api/users/:whatsappId/saldo', requireAuth, (req, res) => {
@@ -1173,6 +1322,65 @@ function startAdminServer(options = {}) {
       ok(res, { payment });
     } catch (err) {
       fail(res, 500, 'Gagal tes koneksi SHOMERCH.', err.message);
+    }
+  });
+
+  app.get('/api/payment/reviews', requireAuth, (req, res) => {
+    try {
+      const status = String(req.query.status || 'open').trim().toLowerCase();
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
+      const reviews = listManualPaymentReviews({ status, limit });
+      ok(res, { reviews });
+    } catch (err) {
+      fail(res, 500, 'Gagal memuat daftar tinjauan pembayaran manual.', err.message);
+    }
+  });
+
+  app.post('/api/payment/reviews/:trxid/resolve', requireAuth, (req, res) => {
+    const trxid = decodeURIComponent(String(req.params.trxid || '').trim());
+    if (!trxid) return fail(res, 400, 'TRXID tidak valid.');
+    try {
+      const review = resolveManualPaymentReview(trxid, `admin:${req.admin.username || req.admin.id}`);
+      if (!review) return fail(res, 404, 'Tinjauan manual tidak ditemukan.');
+      audit('resolve_manual_review', 'payment_review', trxid, { amount: review.amount, reason: review.reason }, req.admin.id);
+      ok(res, { review });
+    } catch (err) {
+      fail(res, 400, err.message || 'Gagal menyelesaikan tinjauan manual.');
+    }
+  });
+
+  app.get('/api/groups', requireAuth, (req, res) => {
+    ok(res, { groups: listAllowedGroups() });
+  });
+
+  app.post('/api/groups', requireAuth, (req, res) => {
+    const jid = String(req.body.jid || '').trim();
+    if (!jid || !jid.endsWith('@g.us') || jid.length > 120) {
+      return fail(res, 400, 'Format JID grup harus diakhiri @g.us (cek pakai /getid di grup).');
+    }
+    const saved = publicSettings();
+    if (jid === String(saved.WA_LOG_GROUP || '').trim() || jid === String(saved.WA_TESTIMONI_GROUP || '').trim()) {
+      return fail(res, 400, 'Grup Log / Testimoni tidak boleh didaftarkan sebagai Grup Belanja.');
+    }
+    try {
+      allowGroup(jid);
+      audit('allow_group', 'group', jid, {}, req.admin.id);
+      options.bot?.refreshGroupMembers?.(jid).catch(() => {});
+      ok(res, { groups: listAllowedGroups() });
+    } catch (err) {
+      fail(res, 400, err.message || 'Gagal menambahkan grup.');
+    }
+  });
+
+  app.delete('/api/groups/:jid', requireAuth, (req, res) => {
+    const jid = decodeURIComponent(String(req.params.jid || '').trim());
+    if (!jid) return fail(res, 400, 'JID grup tidak valid.');
+    try {
+      disallowGroup(jid);
+      audit('disallow_group', 'group', jid, {}, req.admin.id);
+      ok(res, { groups: listAllowedGroups() });
+    } catch (err) {
+      fail(res, 400, err.message || 'Gagal menghapus grup.');
     }
   });
 

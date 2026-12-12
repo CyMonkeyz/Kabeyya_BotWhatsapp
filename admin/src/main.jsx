@@ -88,6 +88,7 @@ function LoginView({ onSuccess }) {
 function App() {
   const [admin, setAdmin] = useState(undefined);
   const [page, setPage] = useState('dashboard');
+  const [systemTab, setSystemTab] = useState('db');
   const [menuOpen, setMenuOpen] = useState(false);
   const [stats, setStats] = useState(null);
   const [payment, setPayment] = useState(null);
@@ -138,7 +139,8 @@ function App() {
     setStats(null);
   };
 
-  const navigate = (nextPage) => {
+  const navigate = (nextPage, nextTab = null) => {
+    if (nextPage === 'system' && nextTab) setSystemTab(nextTab);
     setPage(nextPage);
     setMenuOpen(false);
   };
@@ -161,6 +163,7 @@ function App() {
   }
 
   const lowCount = Number(stats?.lowStock?.length || 0);
+  const openReviews = Number(stats?.openManualReviewsCount || 0);
   const shomerchOk = Boolean(payment?.configured && payment?.ping?.plan_active);
 
   return (
@@ -190,6 +193,7 @@ function App() {
                   <Icon size={15} />
                   <span>{item.label}</span>
                   {item.badgeKey === 'lowStock' && lowCount > 0 ? <span className="nav-badge">{lowCount}</span> : null}
+                  {item.id === 'system' && openReviews > 0 ? <span className="nav-badge">{openReviews}</span> : null}
                 </button>
               );
             })}
@@ -221,7 +225,7 @@ function App() {
                 type="button"
                 className={`badge ${shomerchOk ? 'badge-ok' : 'badge-danger'}`}
                 style={{ cursor: 'pointer' }}
-                onClick={() => navigate('system')}
+                onClick={() => navigate('system', 'payment')}
                 title="Status Payment Gateway SHOMERCH"
               >
                 <span className="dot" /> SHOMERCH {shomerchOk ? 'Online' : 'Cek'}
@@ -268,7 +272,13 @@ function App() {
             />
           ) : null}
           {page === 'system' ? (
-            <SystemView payment={payment} onRefreshPayment={loadPayment} onToast={showToast} />
+            <SystemView
+              initialTab={systemTab}
+              payment={payment}
+              onRefreshPayment={loadPayment}
+              onChanged={loadStats}
+              onToast={showToast}
+            />
           ) : null}
         </main>
       </div>
