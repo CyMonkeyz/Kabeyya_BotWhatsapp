@@ -217,4 +217,111 @@ describe('lib/whatsappClient Baileys v7 hardening', () => {
     db.disallowGroup(gJid);
     expect(db.countPersistedGroupMembers(gJid)).toBe(0);
   });
+
+  test('creds.json rolling backup recovers corrupted creds without wiping registered session & extractDisconnectDetail detects device_removed', () => {
+    const {
+      backupCredsFile,
+      restoreCredsBackupIfNeeded,
+      extractDisconnectDetail,
+    } = require('../lib/whatsappClient');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kabeyya-creds-bak-'));
+    try {
+      const credsPath = path.join(dir, 'creds.json');
+      fs.writeFileSync(credsPath, JSON.stringify({ registered: true, me: { id: '628999:1@s.whatsapp.net' } }));
+      expect(backupCredsFile(dir)).toBe(true);
+
+      // Simulate truncated/corrupted creds.json write crash
+      fs.writeFileSync(credsPath, '{truncated');
+      const restored = restoreCredsBackupIfNeeded(dir, { warn: () => {} });
+      expect(restored).toBe(true);
+      const parsed = JSON.parse(fs.readFileSync(credsPath, 'utf8'));
+      expect(parsed.registered).toBe(true);
+
+      // cleanStaleAuthIfNeeded must NOT wipe after recovery
+      const res = cleanStaleAuthIfNeeded(dir, { warn: () => {} });
+      expect(res.cleaned).toBe(false);
+
+      const devRemoved = extractDisconnectDetail({
+        error: { output: { statusCode: 401 }, message: 'Stream Errored (conflict)', data: { attrs: { type: 'device_removed' } } },
+      });
+      expect(devRemoved.statusCode).toBe(401);
+      expect(devRemoved.isDeviceRemoved).toBe(true);
+
+      const transient401 = extractDisconnectDetail({
+        error: { output: { statusCode: 401 }, message: 'Connection Failure', data: { reason: '401' } },
+      });
+      expect(transient401.statusCode).toBe(401);
+      expect(transient401.isDeviceRemoved).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('createOutgoingPacer serializes bursts with humanized gap + typing presence and recovers from send errors', async () => {
+    const { createOutgoingPacer } = require('../lib/whatsappClient');
+    const sleeps = [];
+    const events = [];
+    const pacer = createOutgoingPacer({
+      enabled: true,
+      minGapMs: 900,
+      jitterMs: 0,
+      typingDelayMs: 300,
+      typingJitterMs: 0,
+      sleepFn: async (ms) => {
+        sleeps.push(ms);
+      },
+    });
+
+    const presence = async (state, jid) => {
+      events.push(`presence:${state}:${jid}`);
+    };
+
+    const p1 = pacer.schedule(async () => {
+      events.push('send:1');
+      return 'ok1';
+    }, { typingJid: '628111@s.whatsapp.net', sendPresence: presence });
+
+    const p2 = pacer.schedule(async () => {
+      events.push('send:2:fail');
+      throw new Error('TEMP_FAIL');
+    }, { typingJid: '120363@g.us', sendPresence: presence });
+
+    const p3 = pacer.schedule(async () => {
+      events.push('send:3');
+      return 'ok3';
+    }, { skipTyping: true });
+
+    expect(await p1).toBe('ok1');
+    let errCaught = '';
+    try {
+      await p2;
+    } catch (err) {
+      errCaught = err.message;
+    }
+    expect(errCaught).toBe('TEMP_FAIL');
+    expect(await p3).toBe('ok3');
+
+    // Presence emitted cleanly & paused even on error; sends never overlapped
+    expect(events).toEqual([
+      'presence:composing:628111@s.whatsapp.net',
+      'send:1',
+      'presence:paused:628111@s.whatsapp.net',
+      'presence:composing:120363@g.us',
+      'send:2:fail',
+      'presence:paused:120363@g.us',
+      'send:3',
+    ]);
+    // Must have slept for typing (300ms) + inter-message gap (~900ms)
+    expect(sleeps.some((ms) => ms === 300)).toBe(true);
+    expect(sleeps.some((ms) => ms >= 800 && ms <= 900)).toBe(true);
+
+    // Disabled mode runs immediately with zero sleep
+    const fastSleeps = [];
+    const fastPacer = createOutgoingPacer({
+      enabled: false,
+      sleepFn: async (ms) => { fastSleeps.push(ms); },
+    });
+    expect(await fastPacer.schedule(async () => 'instant')).toBe('instant');
+    expect(fastSleeps.length).toBe(0);
+  });
 });

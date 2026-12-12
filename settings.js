@@ -63,6 +63,7 @@ const WaGroupInviteUrl = normalizeHttpUrl(pick(['WA_GROUP_INVITE_URL'], ''), '')
 const WaRequireGroupMember = parseBool(pick(['WA_REQUIRE_GROUP_MEMBER'], 'true'), true);
 const WaRequireVerification = parseBool(pick(['WA_REQUIRE_VERIFICATION'], 'true'), true);
 const WaAutoSendBackup = parseBool(pick(['WA_AUTO_SEND_BACKUP'], 'true'), true);
+const WaHumanPace = parseBool(pick(['WA_HUMAN_PACE'], 'true'), true);
 
 const ChannelStore = process.env.CHANNEL_STORE || '';
 
@@ -111,6 +112,7 @@ module.exports = {
   WaRequireGroupMember,
   WaRequireVerification,
   WaAutoSendBackup,
+  WaHumanPace,
   Shomerch,
   ChannelStore,
   CS,

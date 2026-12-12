@@ -769,13 +769,18 @@ describe('Security & Payment Hardening Audit Suite', () => {
 
     db.allowGroup(officialGroup);
     try {
-      // 1. Non-member tries DM -> blocked with official group invite link
+      // 1. Non-member tries DM -> blocked with official group invite link ONCE, then silent ignore on repeated spam (anti-ban link-spam guard)
       wa.sent.length = 0;
       await engine.handleIncomingMessage(makeMsg('628777000111', 'halo'));
       expect(wa.sent.length).toBe(1);
       expect(wa.sent[0].text.includes('KHUSUS MEMBER GRUP RESMI')).toBe(true);
       expect(wa.sent[0].text.includes('https://chat.whatsapp.com/OfficialTest')).toBe(true);
       expect(db.isUserVerified('628777000111')).toBe(false);
+
+      wa.sent.length = 0;
+      await engine.handleIncomingMessage(makeMsg('628777000111', 'halo lagi'));
+      await engine.handleIncomingMessage(makeMsg('628777000111', 'menu'));
+      expect(wa.sent.length).toBe(0);
 
       // 2. Group member sends any text -> gets simple math challenge & persisted in SQLite
       wa.sent.length = 0;

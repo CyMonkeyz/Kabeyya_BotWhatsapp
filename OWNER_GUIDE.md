@@ -31,6 +31,7 @@ Bot ini dirancang agar **Grup Resmi Toko tetap ramai, interaktif, dan membangun 
 | `WA_GROUP_INVITE_URL` | `https://chat.whatsapp.com/...` | Link undangan Grup Utama Resmi. Ditampilkan otomatis kepada non-member atau saat mengarahkan belanja ke grup. |
 | `WA_REQUIRE_GROUP_MEMBER` | `true` | Jika `true`, hanya member aktif Grup Utama yang bisa mengakses bot di DM/CP. |
 | `WA_REQUIRE_VERIFICATION` | `true` | Jika `true`, member baru wajib chat ke CP & jawab 1 soal matematika simpel sekali seumur hidup. |
+| `WA_HUMAN_PACE` | `true` | **Anti-Ban & Anti-Peninjauan**: memberi jeda alami `0,9–1,5 detik` antar pengiriman pesan & efek mengetik halus agar perilaku bot mirip admin manusia (sangat disarankan tetap `true`). |
 | `BACKUP_INTERVAL_HOURS` | `6` | Interval backup SQLite otomatis dalam jam (`1–24`). Tersimpan lokal di `Database/Backups/` (retensi 14 hari). |
 | `WA_AUTO_SEND_BACKUP` | `true` | Jika `true`, setiap backup SQLite terjadwal otomatis dikirim sebagai dokumen `.sqlite` ke **DM pribadi semua nomor `OWNER_PHONES`** (tidak pernah ke grup; jika > 50 MB dikirim pengingat unduh via Admin Panel). |
 | `SHOMERCH_API_KEY` | `shm_live_...` | API Key gateway QRIS SHOMERCH. |
@@ -184,7 +185,7 @@ Akses Website Admin Panel melalui `ADMIN_WEB_URL` (atau `http://IP_SERVER:PORT` 
   - ✅ *"Beri tahu restock ke Grup WA Resmi & CP user waitlist"* (aktif secara default).
   - Saat dicentang & stok bertambah:
     1. Bot mengirim **1 Kartu Restock ke setiap Grup Belanja Resmi aktif** (member bisa langsung *swipe-reply* `1 beli` pada kartu tersebut!).
-    2. Bot mengirim **pesan personal ke CP masing-masing user waitlist** yang sudah terverifikasi & masih menjadi member grup, lengkap dengan *anti-ban throttled queue* (jeda acak 1,5–2,3 detik di latar belakang bila antrean > 5 user sehingga server ringan & aman dari blokir WA).
+    2. Bot mengirim **pesan personal ke CP masing-masing user waitlist** yang sudah terverifikasi & masih menjadi member grup, lengkap dengan *anti-ban throttled queue* (jeda acak **3,5–6 detik**, variasi salam alami, maks. **40 DM/batch**, berjalan di latar belakang bila antrean > 2 user sehingga server ringan & aman dari blokir WA).
   - Jika tidak dicentang, stok tersimpan diam-diam tanpa mengirim notifikasi ke WA.
 
 ### 7.3 Produk & Stok
@@ -231,9 +232,28 @@ Akses Website Admin Panel melalui `ADMIN_WEB_URL` (atau `http://IP_SERVER:PORT` 
 | Masalah | Solusi Cepat |
 | --- | --- |
 | Bot tidak merespons di grup | Pastikan Grup Utama sudah diaktifkan via `/enablegroup` (cek dengan `/groupstatus`), `WA_GROUP_MODE` bukan `off`, dan pesan memakai awalan `.` / `!` / `/` atau *swipe-reply* pesan bot. |
-| Member grup ditolak sebagai "bukan member" | Minta Owner ketik `/enablegroup` sekali lagi (memaksa refresh daftar peserta grup) atau tunggu maks. 5 menit untuk sinkronisasi otomatis. Pastikan bot masih berada di dalam grup tersebut. |
+| Member grup ditolak sebagai "bukan member" | Minta Owner ketik `/enablegroup` atau `/syncgrup` sekali lagi (memaksa refresh daftar peserta grup) atau tunggu maks. 5 menit untuk sinkronisasi otomatis. Pastikan bot masih berada di dalam grup tersebut. |
 | User kesulitan verifikasi matematika | Owner bisa bantu 1-klik **Verifikasi** di Website Admin Panel → **User & Saldo**. |
 | WhatsApp terputus terus / error pairing `401 loggedOut` | Hentikan server, jalankan `npm run wa:reset`, lalu `npm start` dan scan QR / masukkan Pairing Code baru. Database transaksi & stok tetap aman. |
 | Ada alert `LATE_PAY` atau `MANUAL_REVIEW` | Cek mutasi asli di dashboard SHOMERCH. Setelah selesai ditangani manual (kirim produk manual / tambah saldo manual dengan alasan audit), tutup antrean lewat `/resolve <TRXID>` atau tab **Payment & Review**. |
 | Backup & Pemulihan Database | Backup otomatis berjalan tiap `BACKUP_INTERVAL_HOURS` jam ke folder `Database/Backups/` (retensi 14 hari) **dan otomatis dikirim ke DM pribadi semua `OWNER_PHONES`** (selama `WA_AUTO_SEND_BACKUP=true` & ukuran ≤ 50 MB). Anda juga bisa unduh kapan saja lewat `/backup` di DM Owner atau tombol **Download `.sqlite`** di Admin Panel. |
 | Cek kesehatan sebelum deploy / update | Jalankan `npm run preflight` di terminal untuk memeriksa syntax, native modules, seluruh unit/integration tests, dan batas ukuran bundle Admin Panel. |
+
+---
+
+## 9. Perlindungan Anti-Peninjauan & Anti-Banned WhatsApp
+
+Bot ini sudah dilengkapi beberapa lapis pelindung otomatis agar nomor WhatsApp toko lebih aman dari **Peninjauan Akun (Review)** maupun **Pemblokiran**:
+
+### 9.1 Proteksi Otomatis di Sistem
+1. **Humanized Outgoing Pacer (`WA_HUMAN_PACE=true`)**: Semua pengiriman pesan & penarikan pesan (*delete*) diantrekan serial dengan jeda alami `0,9–1,5 detik` serta sinyal `mengetik...` (*composing → paused*) singkat. Tidak ada lagi pengiriman serentak `0 ms` lintas chat (DM + Grup + Owner) yang sering dideteksi sistem anti-spam WhatsApp.
+2. **Anti-Link-Spam untuk Non-Member**: Jika nomor asing (bukan anggota grup) terus mengirim chat ke DM bot, link undangan grup hanya dikirim **maksimal 1× per 10 menit** — sisanya diabaikan diam-diam.
+3. **Waitlist DM Anti-Ban Pacing**: Notifikasi restock ke CP user waitlist berjalan lambat dan alami (**3,5–6 detik** per user, variasi salam alami, maksimal **40 DM/batch**), sementara seluruh member grup cukup menerima **1 Kartu Restock** di Grup Utama.
+4. **Ketahanan Sesi & Anti-Logout**: Penyimpanan `creds.json` diserialisasi dengan cadangan otomatis `creds.json.bak` (auto-recover bila listrik/panel mati mendadak), jeda warmup grup 5 detik setelah konek, backoff 10 menit bila grup merespons `403 forbidden`, serta tidak ada fitur broadcast massal.
+
+### 9.2 Kebiasaan Wajib Owner Agar Nomor Awet
+1. **Gunakan Nomor Matang / Hangatkan Nomor Baru (Warm-Up 3–7 Hari)**: Jangan langsung menautkan nomor kartu SIM baru ke bot lalu dipakai transaksi ramai. Pakai dulu secara manual di HP untuk chat dua arah dengan beberapa kontak/keluarga dan bergabung ke grup selama beberapa hari.
+2. **Nomor Bot Jadikan Admin di Grup Utama + Minta Member Simpan Kontak Bot**: Akun yang sering menerima chat dua arah dari orang yang menyimpan nomornya memiliki skor reputasi (*trust score*) jauh lebih tinggi di WhatsApp.
+3. **Pastikan HP Utama Tetap Aktif & Online Berkala**: Buka WhatsApp di HP utama minimal beberapa hari sekali dan **jangan** menekan *Keluar* di menu Perangkat Tertaut.
+4. **Jangan Menjalankan 2 Bot dengan 1 Nomor Bersamaan**: Hindari menjalankan `npm start` di laptop lokal sambil server Pterodactyl juga aktif memakai nomor yang sama (memicu error `440` dan peninjauan akun).
+5. **Hindari Unlink & Relink Berulang dalam Sehari**: Jika akun baru saja selesai dipulihkan dari peninjauan, diamkan 12–24 jam dan pakai chat manual ringan sebelum kembali ditautkan ke server bot.

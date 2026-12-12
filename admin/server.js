@@ -342,9 +342,12 @@ function getActiveOfficialGroups(savedSettings = null) {
   return listAllowedGroups().filter(Boolean);
 }
 
+const MAX_RESTOCK_DM_PER_BATCH = 40;
+
 async function notifyStockWaitlist(bot, product, {
   addedCount = 0,
-  delayMs = 1500,
+  delayMs = 3500,
+  maxDmPerBatch = MAX_RESTOCK_DM_PER_BATCH,
   onGroupRestockPosted = null,
 } = {}) {
   if (!bot || typeof bot.sendText !== 'function' || !product?.id) {
@@ -410,7 +413,11 @@ async function notifyStockWaitlist(bot, product, {
     return { notified: 0, groupNotified, total: 0, queued: false };
   }
 
-  const sendOne = async (sub) => {
+  // Anti-ban batch cap: batasi maks DM personal per 1x restock (Grup Resmi sudah menerima 1 kartu restock untuk semua member!)
+  const dmCap = Math.max(1, Number(maxDmPerBatch || MAX_RESTOCK_DM_PER_BATCH));
+  const targets = eligible.slice(0, dmCap);
+
+  const sendOne = async (sub, variantIndex) => {
     const dmText = shopGroups.length
       ? formatPersonalRestockDm({
         displayName: sub.displayName,
@@ -419,6 +426,7 @@ async function notifyStockWaitlist(bot, product, {
         stockCount: Number(product.stok || 0),
         price: Number(product.harga || 0),
         groupInviteUrl,
+        variantIndex,
         formatrupiah: formatRupiah,
       })
       : formatWaitlistRestockAlert({
@@ -433,29 +441,30 @@ async function notifyStockWaitlist(bot, product, {
 
   const runLoop = async () => {
     let notified = 0;
-    for (let idx = 0; idx < eligible.length; idx += 1) {
+    for (let idx = 0; idx < targets.length; idx += 1) {
+      if (typeof bot.isConnected === 'function' && !bot.isConnected()) break;
       try {
-        await sendOne(eligible[idx]);
+        await sendOne(targets[idx], idx);
         notified += 1;
       } catch {}
-      if (idx < eligible.length - 1 && delayMs > 0) {
-        const jitter = crypto.randomInt(0, 800);
+      if (idx < targets.length - 1 && delayMs > 0) {
+        const jitter = crypto.randomInt(0, 2500);
         await new Promise((resolve) => setTimeout(resolve, delayMs + jitter));
       }
     }
     return notified;
   };
 
-  // Jika antrean > 5 user dan delay aktif, jalankan di background agar panel web tidak timeout!
-  if (delayMs > 0 && eligible.length > 5) {
+  // Jika antrean > 2 user dan delay aktif, jalankan di background agar panel web tidak timeout & jeda tetap natural (3.5-6 detik)!
+  if (delayMs > 0 && targets.length > 2) {
     setImmediate(() => {
       runLoop().catch(() => {});
     });
-    return { notified: eligible.length, groupNotified, total: eligible.length, queued: true };
+    return { notified: targets.length, groupNotified, total: targets.length, queued: true };
   }
 
   const notified = await runLoop();
-  return { notified, groupNotified, total: eligible.length, queued: false };
+  return { notified, groupNotified, total: targets.length, queued: false };
 }
 
 function publicSettings() {
@@ -515,7 +524,8 @@ function startAdminServer(options = {}) {
   const app = express();
   const port = Number(options.port ?? process.env.ADMIN_PORT ?? process.env.SERVER_PORT ?? 3000);
   const host = String(options.host ?? process.env.ADMIN_HOST ?? '0.0.0.0').trim() || '0.0.0.0';
-  const waitlistDelayMs = Number(options.waitlistDelayMs ?? 1500);
+  const waitlistDelayMs = Number(options.waitlistDelayMs ?? 3500);
+  const maxWaitlistDmPerBatch = Number(options.maxWaitlistDmPerBatch ?? MAX_RESTOCK_DM_PER_BATCH);
   const databaseHealth = createDatabaseHealth({
     db,
     dbPath: DB_PATH,
@@ -892,6 +902,7 @@ function startAdminServer(options = {}) {
       const notifyRes = await notifyStockWaitlist(options.bot, updated, {
         addedCount: Number(result.added || 0),
         delayMs: waitlistDelayMs,
+        maxDmPerBatch: maxWaitlistDmPerBatch,
         onGroupRestockPosted: options.onGroupRestockPosted,
       }).catch(() => ({ notified: 0, groupNotified: 0, queued: false }));
       waitlistNotified = Number(notifyRes.notified || 0);
@@ -941,6 +952,7 @@ function startAdminServer(options = {}) {
       const notifyRes = await notifyStockWaitlist(options.bot, updated, {
         addedCount: Number(result.added || 0),
         delayMs: waitlistDelayMs,
+        maxDmPerBatch: maxWaitlistDmPerBatch,
         onGroupRestockPosted: options.onGroupRestockPosted,
       }).catch(() => ({ notified: 0, groupNotified: 0, queued: false }));
       waitlistNotified = Number(notifyRes.notified || 0);

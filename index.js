@@ -124,6 +124,7 @@ async function main() {
   let engine = null;
   let adminServer = null;
   let sweepPaymentsFn = null;
+  let groupWarmupTimer = null;
 
   const waClient = createWhatsAppClient({
     authDir: WA_AUTH_DIR,
@@ -133,6 +134,7 @@ async function main() {
     botName: settings.NamaBot,
     allowSelfChat: settings.WaAllowSelfChat,
     debug: settings.WaDebug,
+    humanPace: settings.WaHumanPace,
     resolveSavedJid: (whatsappId) => AdminDb.getUserJid(whatsappId),
     resolveLidToWhatsappId: (lid) => AdminDb.findWhatsappIdByLid(lid),
     resolveUserRecord: (whatsappId) => AdminDb.getUserByWhatsappId(whatsappId),
@@ -147,15 +149,24 @@ async function main() {
       if (engine) await engine.handleIncomingMessage(msg);
     },
     onConnectionChange: ({ connected }) => {
+      if (groupWarmupTimer) {
+        clearTimeout(groupWarmupTimer);
+        groupWarmupTimer = null;
+      }
       if (connected) {
-        // Begitu WhatsApp tersambung, langsung sweep pembayaran pending & hangatkan cache peserta Grup Utama!
+        // Begitu WhatsApp tersambung, sweep pembayaran pending & jadwalkan warmup grup setelah 5 detik (beri waktu Signal sync selesai).
         if (typeof sweepPaymentsFn === 'function') {
           sweepPaymentsFn().catch(() => {});
         }
-        const allowedGroups = AdminDb.listAllowedGroups();
-        for (const gJid of allowedGroups) {
-          waClient.refreshGroupMembers(gJid, { force: true }).catch(() => {});
-        }
+        groupWarmupTimer = setTimeout(async () => {
+          groupWarmupTimer = null;
+          const allowedGroups = AdminDb.listAllowedGroups();
+          for (const gJid of allowedGroups) {
+            if (!waClient.isConnected()) break;
+            await waClient.refreshGroupMembers(gJid, { force: true }).catch(() => {});
+          }
+        }, 5_000);
+        groupWarmupTimer.unref?.();
       }
     },
     logger: console,
@@ -254,6 +265,7 @@ async function main() {
     isShuttingDown = true;
     console.log(`[Shutdown] Menerima ${signal}, menutup layanan dengan aman...`);
     shutdownPromise = (async () => {
+      if (groupWarmupTimer) clearTimeout(groupWarmupTimer);
       clearInterval(paymentTimer);
       clearInterval(qrCleanupTimer);
       try { backupTask.stop(); } catch {}
